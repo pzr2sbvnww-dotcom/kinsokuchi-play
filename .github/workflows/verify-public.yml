@@ -32,7 +32,7 @@ jobs:
               const errors=[],test=process.env.TEST_CASE;
               const context=await browser.newContext({viewport:{width:320,height:568},hasTouch:true});
               context.setDefaultTimeout(90000);context.setDefaultNavigationTimeout(90000);
-              let page;async function fresh(){if(page)await page.close();page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400&&!r.url().endsWith('favicon.ico'))errors.push(r.status()+' '+r.url())});await page.goto(process.env.GAME_URL+(test==='startup'?'?verify=yard13':'?dev=1&verify=yard13'),{waitUntil:'domcontentloaded'});await page.locator('#start').waitFor()}
+              let page;async function fresh(){if(page)await page.close();page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400&&!r.url().endsWith('favicon.ico'))errors.push(r.status()+' '+r.url())});await page.goto(process.env.GAME_URL+(test==='startup'?'?verify=escape-4122740c1b5a':'?dev=1&verify=escape-4122740c1b5a'),{waitUntil:'domcontentloaded'});await page.locator('#start').waitFor()}
               await context.addInitScript(()=>{
                 let q=[],t=0,i=0,render=true;
                 const p=WebGLRenderingContext.prototype;
@@ -113,6 +113,8 @@ jobs:
                 await checkpoint('archivewall');await page.keyboard.down('Shift');await move('w',20);await page.keyboard.up('Shift');await frames(2);await click('#houseAction');assert.ok(await visible('#archiveChoiceMenu'));await $('#archiveChoiceMenu button').first().click();assert.ok(await visible('#diaryReader'));for(let i=0;i<20&&await visible('#diaryReader');i++)await click('#diaryNext');await click('#dialogNext');assert.ok(await visible('#archiveChoiceMenu'));console.log('PASS stairs and diary selection');
                 await fresh();await checkpoint('bedroom');await hold('#houseAction',700);await frames(3);assert.match(await text('#houseAction'),/押入れから出る/);await click('#houseAction');await frames(2);assert.equal(await visible('#bedroomBoard'),false);
                 await checkpoint('exitdoor');await hold('#houseAction',100);await frames(34);assert.match(await text('#hud'),/農道/);
+                assert.equal(await text('#houseHint'),'古民家から脱出した。');assert.ok(await visible('#houseHint'));assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector('#houseHint')).zIndex),'41');
+                await frames(50);assert.equal(await text('#houseHint'),'古民家から脱出した。');await frames(8);assert.equal(await text('#houseHint'),'');console.log('PASS escape notice stays visible across the transition for 4.5 seconds');
                 console.log('PASS stairs both directions, diary menu, hiding hold, escape');
               }
               if(test==='shed'){
