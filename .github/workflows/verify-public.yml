@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        test: [startup, return, endings, interior, shed, polish]
+        test: [startup, return, endings, interior, shed, polish, patrol]
     steps:
       - name: Install Chromium test driver
         run: |
@@ -27,13 +27,13 @@ jobs:
           node --input-type=commonjs <<'JS'
           const {chromium}=require('playwright'), assert=require('node:assert/strict');
           (async()=>{
-            const marker=(await (await fetch(process.env.GAME_URL+'version.txt?verify=efa8b93c9428')).text()).trim();assert.equal(marker,'efa8b93c9428ab75906b313713dd126d3f59d16e');
+            const marker=(await (await fetch(process.env.GAME_URL+'version.txt?verify=f0f5f53747e7')).text()).trim();assert.equal(marker,'f0f5f53747e756513497a33dbeb1a0f1d5f562b2');
             const browser=await chromium.launch({headless:true,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
             try{
               const errors=[],test=process.env.TEST_CASE;
               const context=await browser.newContext({viewport:{width:320,height:568},hasTouch:true});
               context.setDefaultTimeout(90000);context.setDefaultNavigationTimeout(90000);
-              let page;async function fresh(){if(page)await page.close();page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400&&!r.url().endsWith('favicon.ico'))errors.push(r.status()+' '+r.url())});await page.goto(process.env.GAME_URL+(test==='startup'?'?verify=patrol20-efa8b93c9428':'?dev=1&verify=patrol20-efa8b93c9428'),{waitUntil:'domcontentloaded'});await page.locator('#start').waitFor()}
+              let page;async function fresh(){if(page)await page.close();page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400&&!r.url().endsWith('favicon.ico'))errors.push(r.status()+' '+r.url())});await page.goto(process.env.GAME_URL+(test==='startup'?'?verify=patrol20-f0f5f53747e7':'?dev=1&verify=patrol20-f0f5f53747e7'),{waitUntil:'domcontentloaded'});await page.locator('#start').waitFor()}
               await context.addInitScript(()=>{
                 let q=[],t=0,i=0,render=true;
                 const p=WebGLRenderingContext.prototype,locations=new WeakMap(),oldLocation=p.getUniformLocation,oldUniform=p.uniform1f;
@@ -147,6 +147,21 @@ jobs:
                 assert.ok(travel>6);console.log('PASS walking patrol with continuous rendered coordinates');
                 
               }
+              if(test==='patrol'){
+                await checkpoint('patrol');await page.waitForTimeout(1500);await frames(2);
+                const sample=()=>page.evaluate(()=>{const gl=document.getElementById('c').getContext('webgl'),p=gl.getParameter(gl.CURRENT_PROGRAM);
+                  const get=n=>{const l=gl.getUniformLocation(p,n);return l?gl.getUniform(p,l):null};return {enemy:Array.from(get('enemy')||[]),uv:Array.from(get('uvRect')||[]),light:get('light'),width:get('spriteWidth')};
+                });
+                let before=await sample();assert.equal(before.enemy.length,3);assert.ok(before.uv[2]>.12&&before.uv[2]<.13,'rear 8-frame atlas');assert.ok(before.width<.7);
+                await frames(6);let moving=await sample();assert.ok(moving.enemy[2]<before.enemy[2]);assert.notEqual(moving.uv[0],before.uv[0],'rear walking changes frames');
+                await page.screenshot({path:'patrol-rear.jpg',type:'jpeg',quality:88,timeout:15000}).catch(e=>console.log(e.message));
+                await page.keyboard.press('f');await frames(3);let chasing=await sample();assert.ok(chasing.enemy[2]>moving.enemy[2],'lit player makes wanderer turn and run');assert.ok(chasing.uv[2]>.24&&chasing.uv[2]<.25&&chasing.uv[1]>.5,'front HD running frames selected');assert.ok(chasing.light>.2);
+                await page.screenshot({path:'patrol-front.jpg',type:'jpeg',quality:88,timeout:15000}).catch(e=>console.log(e.message));
+                await page.keyboard.press('f');await frames(2);assert.ok((await sample()).enemy[2]>chasing.enemy[2],'brief pursuit continues after switching off the light');
+                await checkpoint('patrol');await frames(2);let entered=false;
+                for(let i=0;i<24;i++){await frames(5);const e=(await sample()).enemy;if(e[0]<-1.7&&Math.abs(e[2]-4.4)<.5){entered=true;break}}
+                assert.ok(entered,'first room after entryward hall walk is living room');console.log('PASS rear walk atlas, directional front run, flashlight detection, lingering chase, living-room route, real HD texture and illumination');
+              }
               if(test==='shed'){
                 await click('#captureTest');await frames(70);assert.match(await text('#status'),/GAME OVER/);
                 await click('#shedTest');await click('#enterShed');await frames(42);assert.ok(await visible('#hideControls'));await frames(125);assert.match(await text('#status'),/GAME OVER/);
@@ -157,7 +172,7 @@ jobs:
           })().catch(e=>{console.error(e);process.exit(1)});
           JS
       - name: Save requested scene snapshots
-        if: always() && (matrix.test == 'return' || matrix.test == 'interior' || matrix.test == 'polish' || matrix.test == 'startup')
+        if: always() && (matrix.test == 'return' || matrix.test == 'interior' || matrix.test == 'polish' || matrix.test == 'startup' || matrix.test == 'patrol')
         uses: actions/upload-artifact@v4
         with:
           name: scene-${{ matrix.test }}
