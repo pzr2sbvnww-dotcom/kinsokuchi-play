@@ -19,7 +19,7 @@ export function init(ctx){
  function beginEncounter(){phase='encounter';clock=0;enemy={x:0,z:-.65};W.ex=enemy.x;W.ez=enemy.z;W.mode=1;W.phase=0;ctx.story.setDialogueLock(true);musicLevel(0);clearAction();hint('');P.yaw=Math.atan2(enemy.x-P.px,enemy.z-P.pz);P.pitch=0;P.lamp=true;const lamp=ctx.dom?.$('lamp');if(lamp)lamp.style.opacity='1';ctx.dialogue.show('いた。',{name:'徘徊者',onAdvance:()=>{if(phase!=='encounter')return;ctx.dialogue.clear();phase='first-floor-chase';clock=0;W.mode=2;ctx.story.setDialogueLock(false);musicLevel(.8);hint('寝室の押入れへ逃げろ！')}})}
  function musicLevel(v){music=v;audio?.ksInteriorMusic?.(v)}
  let archivePage=0,archiveItems=new Set();
- let exitPose=null,exitPointer=null,exitStartYaw=0,exitStartPitch=0,exitStartX=0,exitStartZ=0,exitEnemySpeed=0;
+ let exitPose=null,exitPointer=null,exitStartYaw=0,exitStartPitch=0,exitStartX=0,exitStartZ=0,exitEnemySpeed=0,exitTurnScale=1;
  let held=false,unheld=0,damage=0,impact=0,patrol=null,exitPath=[],boardPath=[],alertPath=[],alertTime=0,alertReplan=0,sightingTime=0,heading={x:0,z:-1};
  let closetOpen=false,returnPose=null,peeking=false,hidePose=null;
  const objects=[
@@ -149,11 +149,14 @@ export function init(ctx){
    const approach=Math.min(1,clock/.18);P.px=exitStartX*(1-approach);P.pz=exitStartZ+(-.76-exitStartZ)*approach;
    const r=followPath(enemy,exitPath,exitEnemySpeed*dt);trackEnemy(r.pos);
    // Door hand-contact, then a smooth turn over the shoulder to track the approaching figure.
-   P.yaw=exitLook(clock,exitStartYaw,Math.atan2(enemy.x-P.px,enemy.z-P.pz));P.pitch=exitStartPitch*(1-Math.min(1,clock/.8));
+   P.yaw=exitLook(clock*exitTurnScale,exitStartYaw,Math.atan2(enemy.x-P.px,enemy.z-P.pz));P.pitch=exitStartPitch*(1-Math.min(1,clock/.8));
    action.textContent='玄関を開けている… '+Math.max(1,Math.ceil(EXIT_SECONDS-clock))+'秒';
    W.ex=enemy.x;W.ez=enemy.z;W.mode=2;W.phase+=r.moved*5;
    if(clock>=stepAt){audio?.ksPlay?.(7);stepAt=clock+.25}
-   if(clock>=EXIT_SECONDS-1e-8){phase='complete';clearBoard();clearAction();musicLevel(0);ctx.story.setDialogueLock(false);hint('古民家から脱出した。',ESCAPE_HINT_SECONDS)}
+   // The door gives way as soon as the pursuer can reach the player. It must
+   // never keep a running pursuer frozen just behind the player until the timer expires.
+   const contact=dist(enemy.x,enemy.z)<=1.05&&clearContact(enemy.x,enemy.z,P.px,P.pz);
+   if(contact||clock>=EXIT_SECONDS-1e-8){W.mode=1;phase='complete';clearBoard();clearAction();musicLevel(0);ctx.story.setDialogueLock(false);hint('古民家から脱出した。',ESCAPE_HINT_SECONDS)}
    return;
   }
  }
@@ -175,10 +178,10 @@ export function init(ctx){
  function beginExit(e){if(phase!=='escape'||dist(0,-.8)>=1.35)return;e.preventDefault?.();exitPointer=e.pointerId;ctx.dialogue.clear();phase='exit-hold';clock=0;stepAt=0;document.body.classList?.toggle('interior-exit-hold',true);
  // The metal noise draws the pursuer into the hallway, behind the player's back.
  exitStartYaw=P.yaw;exitStartPitch=P.pitch;exitStartX=P.px;exitStartZ=P.pz;
- exitPath=planPath(enemy,{x:0,z:.15});exitEnemySpeed=Math.max(.9,pathLength(enemy,exitPath)/4.65);
+ exitPath=planPath(enemy,{x:0,z:.15});const length=pathLength(enemy,exitPath);exitEnemySpeed=Math.max(2.35,length/4.65);exitTurnScale=Math.max(1,1.03/Math.max(.05,(length-.14)/exitEnemySpeed));
  W.ex=enemy.x;W.ez=enemy.z;W.mode=2;W.phase=0;
  ctx.story.setDialogueLock(true);action.setPointerCapture?.(e.pointerId);audio?.ksMetal?.();knock(.9);musicLevel(.8);ctx.dialogue.show('そこにいるのか！？',{name:'徘徊者',autoSeconds:3});hint('');const release=e=>{if(phase==='exit-hold'&&(e?.pointerId===undefined||e.pointerId===exitPointer))failExit()};action.onpointerup=action.onpointercancel=action.onlostpointercapture=release;action.onpointerdown=null}
- function draw(p){G.draw(floor);if(phase==='talk')G.drawPriest(p);if(phase==='hidden-upstairs'&&peeking){if(clock>=PEEK_TURN_START&&clock<PEEK_END){W.ex=CLOSET_WANDERER.x;W.ez=CLOSET_WANDERER.z;W.mode=1;W.phase=0;W.drawEnemy(false,'closet')}else G.drawRear(p);}if(phase==='hidden-bedroom'&&clock>=BOARD_PULL_START&&clock<BOARD_PULL_END)W.drawEnemy(true);if(phase==='encounter')W.drawEnemy(false,'encounter');else if(phase==='first-floor-chase'||phase==='escape'||phase==='exit-hold')W.drawEnemy(false,'normal',heading)}
+ function draw(p){G.draw(floor);if(phase==='talk')G.drawPriest(p);if(phase==='hidden-upstairs'&&peeking){if(clock>=PEEK_TURN_START&&clock<PEEK_END){W.ex=CLOSET_WANDERER.x;W.ez=CLOSET_WANDERER.z;W.mode=1;W.phase=0;W.drawEnemy(false,'closet')}else G.drawRear(p);}if(phase==='hidden-bedroom'&&clock>=BOARD_PULL_START&&clock<BOARD_PULL_END)W.drawEnemy(true);if(phase==='encounter')W.drawEnemy(false,'encounter');else if(phase==='first-floor-chase'||phase==='escape'||phase==='exit-hold'||phase==='complete')W.drawEnemy(false,'normal',heading)}
  function testStart(id){reset();Object.assign(P,{px:0,pz:0,yaw:0,pitch:0});if(id==='talk'){enter();ctx.story.setDialogueLock(true);return}phase='explore';if(id==='explore')return;if(id==='living'){Object.assign(P,{px:groundX(-1.75),pz:4.42,yaw:-Math.PI/2,pitch:-.12});return}if(id==='kitchen'){Object.assign(P,{px:groundX(1.75),pz:4.42,yaw:Math.PI/2,pitch:-.08});return}if(id==='stairs'||id==='archivewall'){teleport(true);if(id==='stairs')Object.assign(P,{px:STAIRS_2.x,pz:STAIRS_2.z,yaw:-Math.PI/2,pitch:-.62});else Object.assign(P,{px:20.09,pz:3.8,yaw:Math.PI,pitch:-.18});return}if(id==='archive'||id==='intrusion'||id==='peek'){teleport(true);if(id==='archive')return;for(let i=0;i<5;i++)archiveItems.add(i);if(id==='intrusion'){beginIntrusion();return}Object.assign(P,{px:UPSTAIRS_CLOSET.x,pz:UPSTAIRS_CLOSET.standZ});hiding2();return}Object.assign(P,{px:groundX(BEDROOM_CUPBOARD.x),pz:BEDROOM_CUPBOARD.standZ,yaw:Math.PI});if(id==='bedroom'){enemy={...BOARD_APPROACH};hiding1();return}if(id==='chase'){Object.assign(P,{px:0,pz:7.35,yaw:Math.PI,pitch:0});beginEncounter();return}if(id==='patrol'){
  Object.assign(P,{px:0,pz:8.5,yaw:Math.PI,pitch:0,lamp:false});const lamp=ctx.dom?.$('lamp');if(lamp)lamp.style.opacity='.5';
  phase='escape';patrol=createPatrol({x:0,z:5.9},1);enemy=patrol.pos;W.ex=enemy.x;W.ez=enemy.z;W.mode=0;W.phase=0;exitPose={px:P.px,pz:P.pz,yaw:P.yaw,pitch:P.pitch};hint('見つからないよう玄関へ。');return;

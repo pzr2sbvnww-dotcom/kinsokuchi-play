@@ -1,3 +1,4 @@
+import {RETURN_SPEED,RETURN_RUN_MULTIPLIER} from '../return-road.js?v=20261217-patrol20';
 import {createProgress} from './progress.js';
 import {ROUTES,JUNCTION} from './routes.js?v=20261217-yard13';
 export const dependencies=['dom','dialogue','player-state','story','audio-system'];
@@ -8,7 +9,12 @@ export function init(ctx){
  let storage;try{storage=globalThis.localStorage}catch{}
  const progress=createProgress(storage);
  let shedKnocked=false;let phase='idle',queue=[],at=0,current=null,elapsed=0,held=false,scene='road',effect='',lineAt=0,moved=0;
- function setEffect(value){effect=value;fx.dataset.effect=value}
+ function setEffect(value){effect=value;fx.dataset.effect=value;
+  fx.replaceChildren();if(value==='eyes'){
+   const eyes=[[50,10,33,-8],[13,19,23,9],[85,23,29,-7],[30,35,14,12],[69,34,20,-11],[94,5,16,6],[6,3,12,0],[49,45,10,-4],[77,49,8,8]];
+   for(let i=0;i<eyes.length;i++){const [x,y,w,r]=eyes[i],el=document.createElement('span');el.className='ending-eye';el.setAttribute?.('aria-hidden','true');Object.assign(el.style,{left:x+'%',top:y+'%',width:w+'vw',transform:'translate(-50%,-50%) rotate('+r+'deg)',animationDelay:(i*.67)+'s',animationDuration:(5.2+i*.43)+'s'});fx.appendChild(el)}
+  }
+ }
  function clearUI(){ui.style.display='none';buttons.replaceChildren();title.textContent='';detail.textContent=''}
  function panel(heading,description,options){clearUI();title.textContent=heading;detail.textContent=description;ui.style.display='flex';ui.style.pointerEvents='auto';
   for(const o of options){const b=document.createElement('button');b.type='button';b.dataset.endingChoice=o.id||'';b.textContent=o.label;b.disabled=!!o.disabled;if(o.description){const sub=document.createElement('small');sub.textContent=o.description;b.appendChild(sub)}
@@ -42,9 +48,17 @@ export function init(ctx){
   }ui.style.pointerEvents=current?.type==='walk'&&!current.shed?'none':'auto';
  }
  function update(dt){if(phase==='idle'||!P.active){held=false;return;}const step=current;if(!step){if(phase==='introduction')dialogue.update(dt);return;}
-  let walking=false;
-  if(step.type==='walk'){const f=P.axes[1]+(P.keys.w?1:0)-(P.keys.s?1:0),side=P.axes[0]+(P.keys.d?1:0)-(P.keys.a?1:0);walking=Math.abs(f)+Math.abs(side)>.15;const forward=Math.cos(P.yaw)*f-Math.sin(P.yaw)*side;const strafe=Math.sin(P.yaw)*f+Math.cos(P.yaw)*side;
-   if(walking){P.px=Math.max(-1.2,Math.min(1.2,P.px+strafe*dt*1.8));P.pz=Math.max(-2,Math.min(30,P.pz+forward*dt*1.8));if(forward>.15)moved+=dt}
+  let walking=false,fast=false;
+  if(step.type==='walk'){
+   const f=P.axes[1]+(P.keys.w?1:0)-(P.keys.s?1:0),side=P.axes[0]+(P.keys.d?1:0)-(P.keys.a?1:0);
+   const norm=Math.max(1,Math.hypot(f,side)),forward=(Math.cos(P.yaw)*f-Math.sin(P.yaw)*side)/norm,strafe=(Math.sin(P.yaw)*f+Math.cos(P.yaw)*side)/norm;
+   fast=!!(P.run||P.keys.shift);const speed=RETURN_SPEED*(fast?RETURN_RUN_MULTIPLIER:1);
+   // Count real progress along each path in walking-equivalent seconds, not elapsed input time.
+   // Give the final segment enough room to finish even when it begins away from the origin.
+   const beforeX=P.px,beforeZ=P.pz,width=scene.startsWith('field')?.38:1.2;
+   const dz=Math.min(forward*dt*speed,Math.max(0,(step.seconds-moved)*RETURN_SPEED));
+   if(Math.hypot(f,side)>.15){P.px=Math.max(-width,Math.min(width,P.px+strafe*dt*speed));P.pz=Math.max(-2,P.pz+dz);moved+=Math.max(0,P.pz-beforeZ)/RETURN_SPEED}
+   walking=Math.hypot(P.px-beforeX,P.pz-beforeZ)>1e-6;
    if(moved>=step.seconds-1e-8){next();walking=false}
   }else if(step.type==='auto'){P.pz+=dt*step.speed;elapsed+=dt;walking=true;if(elapsed>=step.seconds)next()}else if(step.type==='wait'){elapsed+=dt;if(elapsed>=step.seconds)next()}
   else if(step.type==='hold'){
@@ -58,7 +72,7 @@ export function init(ctx){
    }else if(elapsed>0){elapsed=0;setEffect('')}
   }
   dialogue.update(dt);
-  audio.ksTick({live:!['black','closed','eyes','silent','quake','submerged'].includes(effect)&&scene!=='black'&&!scene.startsWith('room'),moving:walking,fast:false,chasing:false,inside:false,modal:!walking,holding:false},dt);
+  audio.ksTick({live:!['black','closed','eyes','silent','quake','submerged'].includes(effect)&&scene!=='black'&&!scene.startsWith('room'),moving:walking,fast:walking&&fast,chasing:false,inside:false,modal:!walking,holding:false},dt);
  }
  return Object.freeze({open,introduce,start,reset,update,get active(){return phase!=='idle'},get phase(){return phase},get scene(){return scene},get effect(){return effect},get step(){return current?.type||''},get count(){return progress.count},get unlocked(){return progress.unlocked}});
 }

@@ -8,6 +8,7 @@ on:
       - 'js/**'
       - 'images/sprites46/**'
       - 'images/sprites-hd/**'
+      - 'images/endings/**'
       - '.github/workflows/publish-game.yml'
   workflow_dispatch:
 permissions:
@@ -71,6 +72,11 @@ jobs:
               shutil.copyfile(src,dest)
           for name in ['front-walk-run.webp','front-blackeyes.webp','scare-blackeyes.webp']:
               src=pathlib.Path('images/sprites-hd')/name
+              dest=root/src
+              dest.parent.mkdir(parents=True,exist_ok=True)
+              shutil.copyfile(src,dest)
+          for name in ['mio-front.webp','mio-back.webp','scarecrow-front.webp','scarecrow-back.webp']:
+              src=pathlib.Path('images/endings')/name
               dest=root/src
               dest.parent.mkdir(parents=True,exist_ok=True)
               shutil.copyfile(src,dest)

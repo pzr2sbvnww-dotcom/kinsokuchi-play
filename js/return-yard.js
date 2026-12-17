@@ -1,3 +1,4 @@
+import {createEndingSprites} from './endings/sprites.js';
 // Outdoor return only: separate geometry from the original rice road.
 // North = +z; the house footprint includes its projecting foundation and porch.
 export const HOUSE=Object.freeze({left:-5.35,right:5.35,front:14.0,back:23.8});
@@ -65,7 +66,7 @@ function meshPaths(tri){
  }
  for(let j=0;j<zCount;j++)for(let i=0;i<xCount;i++){const a=p(i,j),b=p(i,j+1),c=p(i+1,j+1),d=p(i+1,j);clip(a,b,c);clip(a,c,d)}
 }
-export function buildYard({quad,tri,box}){
+export function buildYard({quad,tri,box,actors=null}){
  let seed=20261217;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
  const ground=(x0,z0,x1,z1,y,c,k)=>quad([x0,y,z0],[x0,y,z1],[x1,y,z1],[x1,y,z0],c,k);
  ground(-100,-50,100,120,-.20,[.16,.23,.26],5);
@@ -78,10 +79,12 @@ export function buildYard({quad,tri,box}){
  }
  // Scarecrows along both shoulders of the right path, varied clothing and crossed arms.
  for(let i=0;i<24;i++){const x=5.5+i*1.65, z=32+(x-1)*10/47+(i%2?1:-1)*(1.5+rand()*1.2),h=1.35+rand()*.45;
-  box(x,0,z,.075,h+.4,.075,wood,4);box(x,h*.72,z,1.12,.10,.12,wood,4);
-  box(x,h*.37,z,.46,h*.5,.23,cloth.map(v=>v*(.65+rand()*.45)));
-  box(x,h+.02,z,.29,.33,.26,straw);box(x,h+.32,z,.49,.07,.48,wood);
-  box(x-.43,h*.66,z,.29,.19,.20,cloth);box(x+.43,h*.66,z,.29,.19,.20,cloth);
+  const color=cloth.map(v=>v*(.65+rand()*.45));
+  if(actors){actors.push({x,z,h:h+.15,type:'scarecrow',heading:i*1.7});continue}
+  box(x-.115,0,z,.15,h*.44,.17,color,4);box(x+.115,0,z,.15,h*.44,.17,color,4);
+  box(x,h*.41,z,.46,h*.45,.23,color,4);box(x,h*.67,z,1.12,.12,.18,color,4);
+  box(x,h*.84,z,.29,.32,.26,straw,4);
+
  }
  // Weathered torii oriented perpendicular to its diagonal approach.
  const a=PATHS[3].a,b=PATHS[3].b,dx=b[0]-a[0],dz=b[1]-a[1],n=Math.hypot(dx,dz),cx=a[0]+dx/n*12,cz=a[1]+dz/n*12;
@@ -100,9 +103,12 @@ export function buildYard({quad,tri,box}){
 }
 export const dependencies=['renderer','terrain'];
 export function init(ctx){
- const R=ctx.renderer,{gl,program}=R;R.arr=[];
- buildYard({quad:R.quad,tri:R.tri,box:ctx.terrain.box});
- const buffer=gl.createBuffer(),count=R.arr.length/12;gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(R.arr),gl.STATIC_DRAW);R.arr=null;
- function draw(){gl.useProgram(program);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);for(const [name,size,offset] of [['p',3,0],['n',3,3],['col',3,6],['uv',2,9],['kind',1,11]]){const loc=gl.getAttribLocation(program,name);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,size,gl.FLOAT,false,48,offset*4)}gl.drawArrays(gl.TRIANGLES,0,count)}
+ const R=ctx.renderer,{gl,program}=R,sprites=createEndingSprites(R);let mesh,withArt=false,actors=[];
+ function build(useArt){const previous=R.arr;R.arr=[];actors=[];
+  try{buildYard({quad:R.quad,tri:R.tri,box:ctx.terrain.box,actors:useArt?actors:null});const buffer=gl.createBuffer(),count=R.arr.length/12;gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(R.arr),gl.STATIC_DRAW);if(mesh)gl.deleteBuffer(mesh.buffer);mesh={buffer,count};withArt=useArt}finally{R.arr=previous}
+ }
+ build(sprites.ready('scarecrow'));
+ function draw(P){if(!withArt&&sprites.ready('scarecrow'))build(true);gl.useProgram(program);gl.bindBuffer(gl.ARRAY_BUFFER,mesh.buffer);for(const [name,size,offset] of [['p',3,0],['n',3,3],['col',3,6],['uv',2,9],['kind',1,11]]){const loc=gl.getAttribLocation(program,name);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,size,gl.FLOAT,false,48,offset*4)}gl.drawArrays(gl.TRIANGLES,0,mesh.count);if(P)sprites.draw(actors,P);gl.useProgram(program)}
+
  return Object.freeze({draw});
 }

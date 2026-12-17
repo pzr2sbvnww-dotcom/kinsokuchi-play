@@ -49,12 +49,13 @@ body.developer-mode #pause{z-index:39}
 #endingOptions button small{display:block;line-height:1.25;margin-top:4px;color:#b8b6aa}
 #endingOptions button:disabled{opacity:.5}#endingOptions button:active{background:#393931}
 #endingUI:has(button[data-ending-choice="06"]) {bottom:50%;transform:translate(-50%,50%)}
-#endingFX[data-effect="rift"]{background:linear-gradient(105deg,transparent 43%,#000d 47%,#000 54%,transparent 58%);animation:ending-shiver .5s infinite alternate}
+#endingFX[data-effect="rift"]{background:radial-gradient(ellipse at 50% 48%,transparent 45%,#15070b55 78%,#0009 100%);animation:ending-shiver .5s infinite alternate}
 #endingFX[data-effect="submerged"]{background:linear-gradient(#193c4c22,#0a212add 65%,#010608);backdrop-filter:blur(2px)}
 #endingFX[data-effect="quake"]{background:#2c151744;animation:ending-shiver .18s infinite alternate}
 #endingFX[data-effect="dawn"]{background:linear-gradient(#b18b6330,transparent 80%)}
-#endingFX[data-effect="eyes"]{background:radial-gradient(ellipse at 50% 14%,#07202a 0 1.5%,#090a09 2% 3%,#a0a8a2 4% 6%,#5b5c5b 7% 8%,transparent 9%),radial-gradient(ellipse at 16% 25%,#030909 0 1%,#999e98 2.3% 4%,#424a48 4.4% 5%,transparent 5.4%),radial-gradient(ellipse at 87% 30%,#030909 0 1.4%,#939a91 2.2% 4.8%,#37403b 5% 6%,transparent 6.3%),radial-gradient(ellipse at 33% 44%,#060908 0 .7%,#8b9288 1% 2.5%,#37403a 3%,transparent 3.5%),radial-gradient(ellipse at 73% 8%,#050909 0 .8%,#9ca39c 1.5% 3%,transparent 3.3%);animation:ending-eyes 5s ease-in-out infinite}
-@keyframes ending-eyes{0%,40%,47%,73%,80%,100%{opacity:1}43%,76%{opacity:.08}}
+#endingFX[data-effect="eyes"]{background:linear-gradient(#24080ab3 0%,#17070c66 40%,transparent 64%)}
+.ending-eye{position:absolute;aspect-ratio:2.55;max-width:210px;border-radius:78% 35% 78% 35% / 80% 43% 80% 43%;overflow:hidden;background:radial-gradient(circle at 50% 50%,#070405 0 14%,#24120e 15% 25%,#493025 26% 32%,#7a5b4d 33% 34%,#8b7973 35% 48%,#4b3432 70%,#180b0d 100%);box-shadow:inset 0 5px 11px #14090ed9,inset 0 -3px 7px #160a0dd9,0 0 14px #17070ac7;animation:ending-eyes 5.5s ease-in-out infinite;opacity:.82}
+@keyframes ending-eyes{0%,31%,39%,72%,82%,100%{clip-path:inset(0 0 0 0 round 45%);opacity:.82}35%,77%{clip-path:inset(48% 0 48% 0 round 45%);opacity:.35}}
 @keyframes ending-shiver{from{transform:translate(-2px,1px)}to{transform:translate(2px,-1px)}}
 @media(prefers-reduced-motion:reduce){#endingFX{animation:none!important}}
 body:has(#endingUI button) #sub.dialogueBox{bottom:110px}
