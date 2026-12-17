@@ -11,11 +11,11 @@ const P=ctx["player-state"];const chapterActions={lock:enabled=>ctx.story.setDia
 let returnWalk=0,returnPhase='idle',returnClock=0,returnAtFarmhouse=false;
 function warpStyle(noise,black){document.body.classList?.toggle('return-distortion',noise);document.body.classList?.toggle('return-blackout',black);const fx=ctx.dom.$('endingFX');fx.dataset.effect='black';fx.style.display=black?'block':'none';if(!black)fx.style.opacity='1'}
 function placeAtFarmhouse(){const pose=returnFarmhousePose(ctx.soumei.doorZ);Object.assign(P,{px:pose.x,pz:pose.z,yaw:pose.yaw,pitch:pose.pitch});ctx.soumei.reset();returnAtFarmhouse=true;ctx.dom.$('hud').textContent='禁足地 · 古民家前'}
-function returnLines(lines,done){let i=0;function advance(){if(i>=lines.length){done();return}ctx.dialogue.show(lines[i++],{onAdvance:advance})}advance()}
+function returnLines(lines,done,autoSeconds=0){let i=0;function advance(){if(i>=lines.length){done();return}ctx.dialogue.show(lines[i++],{onAdvance:advance,autoSeconds})}advance()}
 function beginReturn(fromExit=false){returnPhase='intro';returnClock=0;returnWalk=0;returnAtFarmhouse=false;ctx.story.setDialogueLock(true);ctx['scene-transition'].begin(()=>{
- ctx['interior-event'].reset({keepEscapeHint:fromExit,preserveDialogue:fromExit});ctx.story.stage=7;ctx.story.red=1;ctx['shed-event'].inside=false;ctx['shed-event'].escaped=true;ctx['shed-event'].shedVisible=false;
+ ctx['interior-event'].reset({keepEscapeHint:fromExit});ctx.story.stage=7;ctx.story.red=1;ctx['shed-event'].inside=false;ctx['shed-event'].escaped=true;ctx['shed-event'].shedVisible=false;
  const spawn=returnSpawn(ctx['shed-geometry'].shedZ);Object.assign(P,{px:spawn.x,pz:spawn.z,yaw:spawn.yaw,pitch:0,run:false});ctx.dom.$('run').textContent='走る';ctx.dom.$('enterShed').style.display='none';ctx.dom.$('hud').textContent='禁足地 · 農道';ctx.story.setDialogueLock(true);warpStyle(false,true);
- returnLines([...(fromExit?['うわぁぁああ！！！']:[]),'とにかく走った。','振り返ることもなく、','ただひたすら走り続けた。'],()=>{returnPhase='walk';warpStyle(false,false);ctx.story.setDialogueLock(false);ctx.story.say('……はぁ……はぁ……。')});
+ returnLines([...(fromExit?['うわぁぁああ！！！']:[]),'とにかく走った。','振り返ることもなく、','ただひたすら走り続けた。'],()=>{returnPhase='walk';warpStyle(false,false);ctx.story.setDialogueLock(false);ctx.dialogue.show('……はぁ……はぁ……。',{autoSeconds:3})},3);
 })}
 function updateReturn(dt,deltaZ=0){
  if(returnPhase==='walk'){

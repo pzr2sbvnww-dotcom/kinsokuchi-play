@@ -69,10 +69,11 @@ jobs:
               dest=root/src
               dest.parent.mkdir(parents=True,exist_ok=True)
               shutil.copyfile(src,dest)
-          src=pathlib.Path('images/sprites-hd/front-walk-run.webp')
-          dest=root/src
-          dest.parent.mkdir(parents=True,exist_ok=True)
-          shutil.copyfile(src,dest)
+          for name in ['front-walk-run.webp','front-blackeyes.webp','scare-blackeyes.webp']:
+              src=pathlib.Path('images/sprites-hd')/name
+              dest=root/src
+              dest.parent.mkdir(parents=True,exist_ok=True)
+              shutil.copyfile(src,dest)
           html=pathlib.Path('index.html').read_text(encoding='utf-8')
           html=html.replace('js/main.js',jsdir+'/main.js').replace('style.css',css)
           (root/'index.html').write_text(html,encoding='utf-8')
