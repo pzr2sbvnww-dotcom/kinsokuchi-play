@@ -27,7 +27,7 @@ jobs:
           node --input-type=commonjs <<'JS'
           const {chromium}=require('playwright'), assert=require('node:assert/strict');
           (async()=>{
-            const marker=(await (await fetch(process.env.GAME_URL+'version.txt?verify=85e51bb09540')).text()).trim();assert.equal(marker,'85e51bb0954069849e7abd6de9b0271af31eb069');
+            let marker='';for(let i=0;i<36;i++){try{marker=(await (await fetch(process.env.GAME_URL+'version.txt?verify=b1f85186d99d-'+i)).text()).trim();if(marker==='b1f85186d99dfd23b30f0c93384eddc37492bb25')break}catch{}await new Promise(r=>setTimeout(r,10000))}assert.equal(marker,'b1f85186d99dfd23b30f0c93384eddc37492bb25');
             const browser=await chromium.launch({headless:true,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
             try{
               const errors=[],test=process.env.TEST_CASE;
@@ -37,9 +37,9 @@ jobs:
               await context.addInitScript(()=>{
                 let q=[],t=0,i=0,render=true;
                 const p=WebGLRenderingContext.prototype,locations=new WeakMap(),oldLocation=p.getUniformLocation,oldUniform=p.uniform1f;
-                window.__reds=[];
+                window.__reds=[];window.__angers=[];
                 p.getUniformLocation=function(program,name){const loc=oldLocation.call(this,program,name);if(loc)locations.set(loc,name);return loc};
-                p.uniform1f=function(loc,value){if(loc&&locations.get(loc)==='red'){window.__reds.push(value);if(window.__reds.length>12)window.__reds.shift()}return oldUniform.call(this,loc,value)};
+                p.uniform1f=function(loc,value){if(loc&&locations.get(loc)==='red'){window.__reds.push(value);if(window.__reds.length>12)window.__reds.shift()}if(loc&&locations.get(loc)==='anger'){window.__angers.push(value);if(window.__angers.length>24)window.__angers.shift()}return oldUniform.call(this,loc,value)};
                 for(const name of ['drawArrays','drawElements','clear']){
                   const old=p[name];p[name]=function(...args){if(render)return old.apply(this,args)};
                 }
@@ -95,6 +95,8 @@ jobs:
                 console.log('PASS live 20-second run, 7.45-second warp, farmhouse wall, right side and physical rear junction');
               }
               if(test==='endings'){
+                let sprintVerified=false;const visualChecks=new Set();
+                const sizes=await page.evaluate(async()=>Promise.all(['mio-front','mio-back','scarecrow-front','scarecrow-back'].map(async name=>{const im=new Image();im.src='images/endings/'+name+'.webp?v=20261218-art2';await im.decode();return [im.naturalWidth,im.naturalHeight]})));assert.ok(sizes.every(([w,h])=>w>200&&h>700));console.log('PASS four HD character assets decode');
                 await click('[data-ending-checkpoint="junction"]');await frames(1);
                 const pick=id=>'[data-ending-choice="'+id+'"]',step=()=>$('#endingUI').getAttribute('data-step');
                 assert.equal(await $(pick('06')).isDisabled(),true);
@@ -103,11 +105,27 @@ jobs:
                   let loops=0;
                   while(await step()!=='result'&&loops++<450){
                     const type=await step();
+                    const scene=await $('#endingUI').getAttribute('data-scene');
+                    if(['mio-road','scarecrows','road-loop-dense','village','field-mio','shrine','tree','real'].includes(scene)&&!visualChecks.has(scene)){
+                      await frames(1);const anger=await page.evaluate(()=>window.__angers.at(-1));const expected=scene==='village'?.85:scene==='tree'?1:scene==='road-loop-dense'?.72:scene==='real'?0:.62;
+                      assert.ok(Math.abs(anger-expected)<.001,'sky anger tier '+scene+': '+anger);
+                      if(['mio-road','scarecrows','field-mio'].includes(scene)){const sprite=await page.evaluate(()=>{const gl=document.getElementById('c').getContext('webgl'),p=gl.getParameter(gl.CURRENT_PROGRAM),u=gl.getUniformLocation(p,'anchor');return u?Array.from(gl.getUniform(p,u)):null});assert.ok(sprite&&sprite[2]>0,'real character draw in '+scene)}
+                      await page.screenshot({path:'ending-'+scene+'.jpg',type:'jpeg',quality:88,timeout:15000}).catch(e=>console.log(e.message));visualChecks.add(scene);console.log('PASS sky palette and scene '+scene);
+                    }
                     if(type==='line'){await page.evaluate(()=>{for(let i=0;i<30&&document.getElementById('endingUI').dataset.step==='line';i++)document.getElementById('sub').click()});await frames(1)}
                     else if(type==='choice')await click(pick(id));
                     else if(type==='action'){await click('#endingOptions button');await frames(1)}
                     else if(type==='explore'){await $('#endingOptions button').first().click();await click('#sub');await $('#endingOptions button').last().click();await frames(1)}
-                    else if(type==='walk')await move('w',160);
+                    else if(type==='walk'){
+                      if(!sprintVerified){
+                        const eye=()=>page.evaluate(()=>{const gl=document.getElementById('c').getContext('webgl'),p=gl.getParameter(gl.CURRENT_PROGRAM);return gl.getUniform(p,gl.getUniformLocation(p,'eye'))[2]});
+                        const a=await eye();await move('w',4);const b=await eye();await page.keyboard.down('Shift');try{await move('w',4)}finally{await page.keyboard.up('Shift')}const c=await eye();
+                        assert.ok(Math.abs((c-b)/(b-a)-2.8)<.02,'Shift sprint equals 2.8x walk');
+                        await $('#run').tap();assert.equal(await text('#run'),'疾走中');const d=await eye();await move('w',4);const e=await eye();assert.ok(Math.abs((e-d)/(b-a)-2.8)<.02,'touch sprint equals Shift sprint');await $('#run').tap();sprintVerified=true;
+                        console.log('PASS measured walk, Shift sprint and mobile run toggle');
+                      }
+                      await page.keyboard.down('Shift');try{await move('w',100)}finally{await page.keyboard.up('Shift')}
+                    }
                     else if(type==='hold'){await hold('#endingOptions button',145);if(await step()==='hold'){await drain();await frames(1)}}
                     else if(type==='wait'||type==='auto')await frames(100);
                     else throw Error('Unexpected route step '+type);
@@ -124,10 +142,12 @@ jobs:
                 assert.equal(await text('#houseAction'),'2階へ上る');await page.screenshot({path:'stairs.jpg',type:'jpeg',quality:85,timeout:15000}).catch(e=>console.log('Optional scene capture unavailable: '+e.message));await click('#houseAction');await frames(3);assert.equal(await text('#houseAction'),'1階へ下りる');
                 await checkpoint('archivewall');await page.keyboard.down('Shift');await move('w',20);await page.keyboard.up('Shift');await frames(2);await click('#houseAction');assert.ok(await visible('#archiveChoiceMenu'));await $('#archiveChoiceMenu button').first().click();assert.ok(await visible('#diaryReader'));for(let i=0;i<20&&await visible('#diaryReader');i++)await click('#diaryNext');assert.equal(await text('#dialogText'),'寂しい…。');await click('#dialogNext');assert.equal(await text('#dialogText'),'あの男も同じことを言っていた…もしかして。');await click('#dialogNext');assert.ok(await visible('#archiveChoiceMenu'));console.log('PASS stairs, diary selection and both ambiguous reflections');
                 await fresh();await checkpoint('bedroom');await hold('#houseAction',700);await frames(3);assert.match(await text('#houseAction'),/押入れから出る/);await click('#houseAction');await frames(2);assert.equal(await visible('#bedroomBoard'),false);
-                await checkpoint('exitdoor');await hold('#houseAction',100);await frames(34);assert.match(await text('#hud'),/農道/);
+                await checkpoint('exitdoor');const exitButton=await $('#houseAction').boundingBox();await page.mouse.move(exitButton.x+exitButton.width/2,exitButton.y+exitButton.height/2);await page.mouse.down();
+                let exitFrames;try{exitFrames=await page.evaluate(()=>{let n=0;while(n<100&&!document.getElementById('hud').textContent.includes('農道')){window.__verifyFrames(1);n++}return n});assert.ok(exitFrames<100,'pursuer contacts player before five seconds');}finally{await page.mouse.up()}
+                assert.match(await text('#hud'),/農道/);console.log('PASS early-contact escape after '+exitFrames+' frames (including fade)');
                 assert.equal(await text('#houseHint'),'古民家から脱出した。');assert.ok(await visible('#houseHint'));assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector('#houseHint')).zIndex),'41');
                 assert.equal(await text('#dialogText'),'うわぁぁああ！！！');assert.equal(await visible('#dialogNext'),false);
-                await frames(23);assert.equal(await text('#houseHint'),'古民家から脱出した。');await frames(5);assert.equal(await text('#houseHint'),'');await frames(260);assert.equal(await text('#dialogText'),'');console.log('PASS escape notice and intro disappear automatically without tapping');
+                await frames(42);assert.equal(await text('#houseHint'),'古民家から脱出した。');await frames(5);assert.equal(await text('#houseHint'),'');await frames(260);assert.equal(await text('#dialogText'),'');console.log('PASS escape notice and intro disappear automatically without tapping');
                 console.log('PASS stairs both directions, diary menu, hiding hold, escape');
               }
               if(test==='polish'){
@@ -184,7 +204,7 @@ jobs:
           })().catch(e=>{console.error(e);process.exit(1)});
           JS
       - name: Save requested scene snapshots
-        if: always() && (matrix.test == 'return' || matrix.test == 'interior' || matrix.test == 'polish' || matrix.test == 'startup' || matrix.test == 'patrol')
+        if: always() && (matrix.test == 'return' || matrix.test == 'interior' || matrix.test == 'polish' || matrix.test == 'startup' || matrix.test == 'patrol' || matrix.test == 'endings')
         uses: actions/upload-artifact@v4
         with:
           name: scene-${{ matrix.test }}
