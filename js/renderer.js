@@ -59,6 +59,18 @@ const fs=`precision highp float;varying vec3 wp,N,C;varying vec2 T;varying float
 }if(K>21.5&&K<22.5){color*=.75+.29*noise(wp.xz*12.+wp.y*7.);}
  if(K>22.5&&K<23.5){color*=.82+.14*noise(wp.xz*44.+wp.y*39.)+.12*noise(wp.xz*8.+wp.y*5.);}
 if(K>23.5&&K<24.5){color*=.85+.14*noise(wp.xz*20.+wp.y*15.);}
+if(K>24.5&&K<25.5){
+ vec2 q=wp.xz;float broad=noise(q*1.4)*.55+noise(q*8.)*.30+noise(q*28.)*.15;
+ vec2 st=q*26.,cell=floor(st),r=fract(st)-vec2(.25+.5*hash(cell),.25+.5*hash(cell+19.));
+ float stone=(1.-smoothstep(.12,.40,length(r*vec2(1.,1.5))))*step(.40,hash(cell+7.));
+ color=vec3(.24,.225,.18)*(.64+broad*.75+noise(q*95.)*.13);
+ color=mix(color,vec3(.40,.39,.34)*(.55+hash(cell+8.)*.55),stone*.64);
+ float moss=smoothstep(.61,.80,noise(q*1.8))*.38;
+ color=mix(color,vec3(.12,.18,.095),moss);
+ float puddle=smoothstep(.84,.91,noise(q*vec2(2.4,.85)));
+ color=mix(color,vec3(.14,.20,.23),puddle*.45);
+}
+
 float cone=smoothstep(.78,.965,dot(normalize(d),forward));float l=lamp*cone/(1.+dist*dist*.025);float moon=.57+.15*max(0.,dot(normal,normalize(vec3(-.5,.8,.2))));vec3 lit=color*(vec3(.62,.82,1.04)*moon+vec3(1.35,1.25,1.03)*l);if(K>13.5&&K<24.5){
  // Interior-only light grading: colder shadow, gentle warm torch, edge/height occlusion.
  float ambient=.26+.08*max(0.,dot(normal,normalize(vec3(-.4,.8,.25))));

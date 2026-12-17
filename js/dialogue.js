@@ -1,21 +1,27 @@
-// Shared dialogue display. Timed captions never intercept movement.
+// Every narrative line waits for an explicit tap. Cues arriving during
+// real-time movement/defence are queued, not allowed to replace unread text.
 export const dependencies = ["dom"];
 export function init(ctx){
  const box=ctx.dom.$('sub'),speaker=ctx.dom.$('dialogSpeaker'),line=ctx.dom.$('dialogText'),next=ctx.dom.$('dialogNext');
- let remaining=0,advance=null;
- // Keep the same DOM children even if an obsolete subtitle writer removes them.
+ let current=null,queue=[];
  function ensureChildren(){if(speaker.parentNode!==box||line.parentNode!==box||next.parentNode!==box)box.replaceChildren(speaker,line,next)}
- function clear(){
-  remaining=0;advance=null;box.style.display='none';box.style.pointerEvents='none';
-  ensureChildren();speaker.textContent='';line.textContent='';next.style.display='none';box.onclick=null;box.classList.remove('interactive');
+ function hide(){
+  box.style.display='none';box.style.pointerEvents='none';ensureChildren();
+  speaker.textContent='';line.textContent='';next.style.display='none';box.onclick=null;box.classList.remove('interactive');
  }
- function show(text,{name='',duration=3,onAdvance=null}={}){
-  clear();speaker.textContent=name;speaker.style.display=name?'block':'none';
-  line.textContent=text;line.style.display='block';box.style.display='block';
-  if(onAdvance){box.classList.add('interactive');advance=onAdvance;box.style.pointerEvents='auto';next.style.display='block';box.onclick=()=>{const fn=advance;clear();fn?.()}}
-  else remaining=Math.max(.1,duration);
+ function clear(){current=null;queue=[];hide()}
+ function render(){
+  if(current||!queue.length)return;
+  current=queue.shift();ensureChildren();speaker.textContent=current.name;speaker.style.display=current.name?'block':'none';
+  line.textContent=current.text;line.style.display='block';box.style.display='block';box.style.pointerEvents='auto';next.style.display='block';
+  // Nonblocking logs keep movement and hold controls available.
+  box.classList.toggle('interactive',!!current.onAdvance);
+  box.onclick=()=>{const entry=current;if(!entry)return;current=null;hide();entry.onAdvance?.();render()};
  }
- function update(dt){if(remaining>0&&(remaining-=dt)<=0)clear();else if(remaining>0||advance)ensureChildren()}
+ function show(text,{name='',onAdvance=null}={}){
+  queue.push({text,name,onAdvance});render();
+ }
+ function update(){if(current)ensureChildren()}
  clear();
- return Object.freeze({show,clear,update});
+ return Object.freeze({show,clear,update,get pending(){return !!current||queue.length>0}});
 }

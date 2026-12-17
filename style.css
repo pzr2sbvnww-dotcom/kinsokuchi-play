@@ -146,4 +146,8 @@ body:has(#endingUI[data-scene="yard"]) #endingUI{overscroll-behavior:contain}
 
 
 /* The GPS thought belongs to the game log above the map, not to the fictional phone UI. */
-#event.phoneMode #panel.phone:has(.mapScreen){height:min(650px,88dvh,calc(100dvh - 94px))}
+body:has(#event.phoneMode):has(#sub[style*="display: block"]) #event.phoneMode #panel.phone{height:min(650px,88dvh,calc(100dvh - 132px))}
+
+/* Preserve the same screen-wide white grain above hidden-place wood overlays,
+   but below the controls and log. */
+body.interior-hiding #grain{z-index:33;pointer-events:none}

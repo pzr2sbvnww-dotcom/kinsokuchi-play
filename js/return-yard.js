@@ -20,19 +20,56 @@ export function moveYard(x,z,dx,dz){
 }
 export const reachedJunction=(x,z)=>z>=JUNCTION_Z&&Math.abs(x)<=1.8;
 function distanceTo(x,z,a,b){const dx=b[0]-a[0],dz=b[1]-a[1],t=clamp(((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz),0,1);return Math.hypot(x-a[0]-t*dx,z-a[1]-t*dz)}
-export function isPath(x,z){
- if((z<14&&Math.abs(x)<1.5)||(x>=-4.8&&x<=9.3&&z>=10&&z<=33))return true;
- return PATHS.some(p=>distanceTo(x,z,p.a,p.b)<p.width/2+.23);
+// Continuous signed-distance union of the curved approaches. A single surface
+// removes the overlapping rectangular plates and square, abrupt junctions.
+const lanes=[
+ {points:[[0,-51],[0,7],[0,10.5],[2.1,11.8],[5.8,12.6],[7.25,14.6],[7.4,22.8],[7.05,25.5],[5,27.8],[2.4,29.2],[0,30.5]],width:3.4},
+ {points:[[-3.7,11.6],[0,11.6],[4.5,12.1]],width:4.2},
+ {points:[[0,27.3],[0,31.2],[0,105]],width:2.8},
+ {points:[[0,30.5],[3.2,32.5],[6.8,33.7],[15,35],[48,42]],width:2.3},
+ {points:[[0,30.5],[-3.4,32.35],[-8.5,33.65],[-19,36],[-48,42]],width:1.0},
+ {points:[[0,30.5],[-2.2,33.5],[-6.5,38],[-13,45],[-30,62]],width:1.7},
+];
+// Round the bends with Chaikin subdivision, keeping the far-away endpoints.
+function round(points){for(let k=0;k<3;k++){const out=[points[0]];for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i];out.push([a[0]*.75+b[0]*.25,a[1]*.75+b[1]*.25],[a[0]*.25+b[0]*.75,a[1]*.25+b[1]*.75])}out.push(points.at(-1));points=out}return points}
+const segments=lanes.flatMap(l=>{const p=round(l.points);return p.slice(1).map((b,i)=>{const a=p[i];return {a,b,r:l.width/2,minX:Math.min(a[0],b[0])-l.width/2-2,maxX:Math.max(a[0],b[0])+l.width/2+2,minZ:Math.min(a[1],b[1])-l.width/2-2,maxZ:Math.max(a[1],b[1])+l.width/2+2}})});
+function smoothMin(a,b,k){const h=Math.max(k-Math.abs(a-b),0)/k;return Math.min(a,b)-h*h*k*.25}
+export function pathField(x,z){
+ let d=12;
+ // Softly rounded earth around the farmhouse foundation; not a square plate.
+ const u=Math.abs(x-1.5)-5.7,v=Math.abs(z-19)-7.55;
+ d=Math.min(d,Math.hypot(Math.max(u,0),Math.max(v,0))+Math.min(Math.max(u,v),0)-1.2);
+ for(const {a,b,r,minX,maxX,minZ,maxZ} of segments){if(x<minX||x>maxX||z<minZ||z>maxZ)continue;d=Math.min(d,distanceTo(x,z,a,b)-r)}
+ const j=Math.hypot(x,z-30.4)-2.5;d=smoothMin(d,j,1.35);
+ return d+.095*Math.sin(x*2.7+z*1.6)+.07*Math.sin(x*5.3-z*3.4);
+}
+export function isPath(x,z){return pathField(x,z)<.25}
+function meshPaths(tri){
+ // Clip each sampled triangle to the continuous edge, yielding smooth irregular
+ // contours without gaps or coplanar overlaps. Ground below remains the paddy.
+ const size=.5,x0=-54,z0=-51,xCount=216,zCount=314,cols=xCount+1;
+ const data=new Float32Array(cols*(zCount+1));
+ for(let j=0;j<=zCount;j++)for(let i=0;i<=xCount;i++)data[j*cols+i]=pathField(x0+i*size,z0+j*size);
+ const p=(i,j)=>[x0+i*size,z0+j*size,data[j*cols+i]];
+ function clip(a,b,c){
+  if(a[2]>0&&b[2]>0&&c[2]>0)return;
+  const polygon=[],edge=[];const src=[a,b,c];
+  for(let i=0;i<3;i++){const u=src[i],v=src[(i+1)%3];if(u[2]<=0)polygon.push(u);if((u[2]<=0)!==(v[2]<=0)){const t=u[2]/(u[2]-v[2]);const cut=[u[0]+(v[0]-u[0])*t,u[1]+(v[1]-u[1])*t,0];polygon.push(cut);edge.push(cut)}}
+  const world=v=>[v[0],0,v[1]];
+  for(let i=1;i<polygon.length-1;i++)tri(world(polygon[0]),world(polygon[i]),world(polygon[i+1]),[.28,.26,.22],25);
+  if(edge.length===2){
+   const shoulder=p=>{const x=p[0],z=p[1],dx=pathField(x+.08,z)-pathField(x-.08,z),dz=pathField(x,z+.08)-pathField(x,z-.08),n=Math.max(.001,Math.hypot(dx,dz));return [x+.24*dx/n,-.20,z+.24*dz/n]};
+   const [u,v]=edge,us=shoulder(u),vs=shoulder(v);
+   tri(world(u),world(v),vs,[.22,.19,.15],6);tri(world(u),vs,us,[.22,.19,.15],6);
+  }
+ }
+ for(let j=0;j<zCount;j++)for(let i=0;i<xCount;i++){const a=p(i,j),b=p(i,j+1),c=p(i+1,j+1),d=p(i+1,j);clip(a,b,c);clip(a,c,d)}
 }
 export function buildYard({quad,tri,box}){
  let seed=20261217;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
  const ground=(x0,z0,x1,z1,y,c,k)=>quad([x0,y,z0],[x0,y,z1],[x1,y,z1],[x1,y,z0],c,k);
  ground(-100,-50,100,120,-.20,[.16,.23,.26],5);
- ground(-1.4,-50,1.4,10,0,[.28,.28,.27],0);
- ground(-4.8,10,9.3,33,.002,[.22,.19,.15],6);
- // Four distinct paths remain visible beyond the yard; paddy leaves never fill their surfaces.
- for(const p of PATHS){const dx=p.b[0]-p.a[0],dz=p.b[1]-p.a[1],n=Math.hypot(dx,dz),x=dz/n*p.width/2,z=-dx/n*p.width/2;
- quad([p.a[0]-x,.012,p.a[1]-z],[p.b[0]-x,.012,p.b[1]-z],[p.b[0]+x,.012,p.b[1]+z],[p.a[0]+x,.012,p.a[1]+z],p.color,p.kind)}
+ meshPaths(tri);
  const grass=[.12,.23,.09],wood=[.14,.10,.07],cloth=[.23,.21,.15],straw=[.31,.25,.13];
  for(let x=-48;x<=48;x+=.64)for(let z=-6;z<=95;z+=.75){
   const xx=x+(rand()-.5)*.4,zz=z+(rand()-.5)*.4;if(isPath(xx,zz))continue;

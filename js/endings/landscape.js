@@ -61,7 +61,7 @@ export function init(ctx){
   let yaw=P.yaw+(warp?Math.sin(tick*13)*(name==='road-collapse'?.085:.018):0),pitch=P.pitch+(warp?Math.cos(tick*17)*(name==='road-collapse'?.06:.013):0);
   const crimson=name==='road-warning'?.14:name==='road-wrath'?.31:name==='road-collapse'?.43:name==='road-aftershock'?.24:name.startsWith('road-loop')?.19:0;
   gl.clearColor(day?.32:crimson||.018,day?.26:crimson*.16||.030,day?.19:crimson*.19||.064,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-  if(!day&&(!room||name==='room-open'))R.drawSky({yaw,pitch,red:wrath?name==='road-warning'?.35:name==='road-wrath'?.75:name==='road-collapse'?1:.55:0,buf:m.buf});else{gl.useProgram(program);gl.bindBuffer(gl.ARRAY_BUFFER,m.buf);for(let [n,size,offset] of [['p',3,0],['n',3,12],['col',3,24],['uv',2,36],['kind',1,44]]){let loc=gl.getAttribLocation(program,n);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,size,gl.FLOAT,false,48,offset)}}
+  if(!day&&(!room||name==='room-open'))R.drawSky({yaw,pitch,red:name==='real'?0:1,buf:m.buf});else{gl.useProgram(program);gl.bindBuffer(gl.ARRAY_BUFFER,m.buf);for(let [n,size,offset] of [['p',3,0],['n',3,12],['col',3,24],['uv',2,36],['kind',1,44]]){let loc=gl.getAttribLocation(program,n);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,size,gl.FLOAT,false,48,offset)}}
   gl.uniform3f(U.eye,P.px,effect==='submerged'?.35:effect==='kneel'?.85:1.65,P.pz);gl.uniform1f(U.yaw,yaw);gl.uniform1f(U.pitch,pitch);gl.uniform1f(U.aspect,c.width/c.height);gl.uniform3f(U.forward,Math.sin(yaw),Math.sin(pitch),Math.cos(yaw));gl.uniform1f(U.lamp,forest?0:room||day?1:P.lamp?1:0);gl.uniform1f(U.red,0);gl.drawArrays(gl.TRIANGLES,0,m.count);
  }
  return Object.freeze({draw});

@@ -34,7 +34,7 @@ export function init(ctx){
    case 'cue':playCue(step.sound);next();break;
    case 'action':panel('',step.hint,[{label:step.label,run:next}]);break;
    case 'hold':panel('', '',[{label:step.label,hold:true}]);break;
-   case 'explore':{const visited=new Set();function showItems(){panel('自室を調べる','',step.items.map(([label,text])=>({label,description:visited.has(label)?'調べた':'' ,run:()=>{visited.add(label);dialogue.show(text,{name:'主人公',duration:3});showItems()}})).concat({label:'休む',run:next}));}showItems();break}
+   case 'explore':{const visited=new Set();function showItems(){panel('自室を調べる','',step.items.map(([label,text])=>({label,description:visited.has(label)?'調べた':'' ,run:()=>{visited.add(label);clearUI();dialogue.show(text,{name:'主人公',onAdvance:showItems})}})).concat({label:'休む',run:next}));}showItems();break}
    case 'choice':panel('どうする？','',step.options.map(([id,label,description])=>({id,label,description,disabled:!ROUTES[id],run:()=>start(id)})));break;
    case 'end':phase='finale';setEffect('black');queue=step.lines.map(text=>({type:'line',name:'',text}));queue.push({type:'result',id:step.id,title:step.title});at=0;next();break;
    case 'result':progress.record(step.id);phase='result';panel('ENDING '+step.id+' '+step.title,'到達 '+progress.count+'/5',[{label:'分岐からやり直す',run:open},{label:'タイトルに戻る',run:()=>globalThis.location?.reload()}]);break;
@@ -47,7 +47,16 @@ export function init(ctx){
    if(walking){P.px=Math.max(-1.2,Math.min(1.2,P.px+strafe*dt*1.8));P.pz=Math.max(-2,Math.min(30,P.pz+forward*dt*1.8));if(forward>.15)moved+=dt}
    if(moved>=step.seconds-1e-8){next();walking=false}
   }else if(step.type==='auto'){P.pz+=dt*step.speed;elapsed+=dt;walking=true;if(elapsed>=step.seconds)next()}else if(step.type==='wait'){elapsed+=dt;if(elapsed>=step.seconds)next()}
-  else if(step.type==='hold'){if(held){if(elapsed===0)setEffect(step.effect);elapsed+=dt;while(lineAt<step.lines.length&&elapsed>=lineAt*step.seconds/Math.max(1,step.lines.length)){const [name,text]=step.lines[lineAt++];dialogue.show(text,{name,duration:step.seconds/Math.max(1,step.lines.length)+.2})}if(elapsed>=step.seconds)next()}else if(elapsed>0){elapsed=0;lineAt=0;dialogue.clear();setEffect('')}}
+  else if(step.type==='hold'){
+   // The hold itself keeps its real-time duration. At completion the player
+   // can release; any spoken lines still need their individual taps.
+   if(elapsed>=step.seconds){if(!dialogue.pending)next()}
+   else if(held){
+    if(elapsed===0)setEffect(step.effect);elapsed=Math.min(step.seconds,elapsed+dt);
+    while(lineAt<step.lines.length&&elapsed>=lineAt*step.seconds/Math.max(1,step.lines.length)){const [name,text]=step.lines[lineAt++];dialogue.show(text,{name})}
+    if(elapsed>=step.seconds){if(!dialogue.pending)next();else clearUI();}
+   }else if(elapsed>0){elapsed=0;setEffect('')}
+  }
   dialogue.update(dt);
   audio.ksTick({live:!['black','closed','eyes','silent','quake','submerged'].includes(effect)&&scene!=='black'&&!scene.startsWith('room'),moving:walking,fast:false,chasing:false,inside:false,modal:!walking,holding:false},dt);
  }
