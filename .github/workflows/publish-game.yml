@@ -1,11 +1,16 @@
-name: Publish uploaded game ZIP to Pages
+name: Publish game runtime to Pages
 on:
-  issue_comment:
-    types: [created]
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'style.css'
+      - 'js/**'
+      - 'images/sprites46/**'
+      - '.github/workflows/publish-game.yml'
   workflow_dispatch:
 permissions:
   contents: read
-  issues: read
   pages: write
   id-token: write
 concurrency:
@@ -13,59 +18,76 @@ concurrency:
   cancel-in-progress: true
 jobs:
   deploy:
-    if: github.event_name == 'workflow_dispatch' || (github.event.issue.number == 1 && github.event.comment.user.login == 'pzr2sbvnww-dotcom')
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Check out public repository
-        uses: actions/checkout@v4
-      - name: Find ZIP uploaded in issue comment
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          EVENT: ${{ github.event_name }}
-          COMMENT_BODY: ${{ github.event.comment.body }}
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Retrieve already published media archive
+        run: |
+          curl --fail --location --retry 3 'https://github.com/user-attachments/files/36493185/kinsokuchi-pages-upload.zip' -o /tmp/game-media.zip
+          echo '37d2b634affaebc8d0fde8a20a6ddf5a65fea6ebcad75a01332116763adc00ed  /tmp/game-media.zip' | sha256sum -c -
+      - name: Assemble explicit runtime allowlist and versioned modules
         run: |
           python3 - <<'PY'
-          import os,re,json,urllib.request
-          body=os.environ.get('COMMENT_BODY','')
-          if os.environ['EVENT']=='workflow_dispatch':
-              req=urllib.request.Request('https://api.github.com/repos/'+os.environ['REPO']+'/issues/1/comments?per_page=100',headers={'Authorization':'Bearer '+os.environ['GH_TOKEN'],'Accept':'application/vnd.github+json'})
-              comments=json.load(urllib.request.urlopen(req))
-              body='\n'.join(c['body'] for c in comments if c['user']['login']=='pzr2sbvnww-dotcom')
-          matches=re.findall(r'https://github\.com/user-attachments/files/\d+/[^\s)]+\.zip',body,re.I)
-          if not matches: raise SystemExit('No GitHub ZIP attachment found in issue #1 comments')
-          with open(os.environ['GITHUB_ENV'],'a') as f:f.write('ZIP_URL='+matches[-1]+'\n')
+          import os, pathlib, shutil, zipfile
+          root=pathlib.Path('_site')
+          root.mkdir()
+          # Media already public; do not publish the ZIP contents indiscriminately.
+          allowed=[
+            'audio/impact.mp3', 'images/opening.webp', 'images/peek-source.png', 'images/peek.webp',
+            'images/pov-hands.webp', 'images/scare.png', 'images/soumei-front.webp',
+            'images/wanderer-rear-idle.webp', 'images/wanderer-rear-walk.webp',
+            'cyberwave-orchestra-creepy-suspense-horror-background-music-251989.mp3',
+            'dragon-studio-frog-croaking-sound-effect-322956.mp3',
+            'dragon-studio-scary-scream-401725.mp3',
+            'freesound_community-037837_metal-door-opening-amp-closing-horror-sound-1wav-64504.mp3',
+            'freesound_community-footsteps-dirt-gravel-6823.mp3',
+            'freesound_community-wet-footsteps-60476.mp3',
+            'schorsch1964-night-atmosphere-with-crickets-374652.mp3', '息遣い.mp3'
+          ]
+          with zipfile.ZipFile('/tmp/game-media.zip') as archive:
+              for name in allowed:
+                  dest=root/name
+                  dest.parent.mkdir(parents=True,exist_ok=True)
+                  dest.write_bytes(archive.read(name))
+          version=os.environ['GITHUB_SHA'][:12]
+          jsdir='js-'+version
+          css='style-'+version+'.css'
+          for src in pathlib.Path('js').rglob('*'):
+              if src.is_file() and src.suffix=='.js':
+                  dest=root/jsdir/src.relative_to('js')
+                  dest.parent.mkdir(parents=True,exist_ok=True)
+                  shutil.copyfile(src,dest)
+          shutil.copyfile('style.css',root/css)
+          for i in range(8):
+              src=pathlib.Path('images/sprites46')/f'f{i}.webp'
+              dest=root/src
+              dest.parent.mkdir(parents=True,exist_ok=True)
+              shutil.copyfile(src,dest)
+          html=pathlib.Path('index.html').read_text(encoding='utf-8')
+          html=html.replace('js/main.js',jsdir+'/main.js').replace('style.css',css)
+          (root/'index.html').write_text(html,encoding='utf-8')
+          (root/'version.txt').write_text(os.environ['GITHUB_SHA']+'\n')
+          assert (root/jsdir/'main.js').is_file()
+          assert (root/jsdir/'return-yard.js').is_file()
+          print('Prepared', len(list(root.rglob('*'))), 'runtime items for', version)
           PY
-      - name: Download and unpack game
-        run: |
-          mkdir -p _site
-          curl -fL --retry 3 "$ZIP_URL" -o /tmp/game.zip
-          unzip -q /tmp/game.zip -d /tmp/game
-          python3 - <<'PY'
-          import os,shutil
-          root='/tmp/game'
-          while not os.path.isfile(os.path.join(root,'index.html')):
-              entries=[x for x in os.listdir(root) if x!='__MACOSX']
-              if len(entries)!=1 or not os.path.isdir(os.path.join(root,entries[0])):
-                  raise SystemExit('ZIP must contain index.html at root or in one enclosing folder')
-              root=os.path.join(root,entries[0])
-          for name in os.listdir(root):
-              if name.startswith('.') or name=='__MACOSX':continue
-              src=os.path.join(root,name);dst=os.path.join('_site',name)
-              if os.path.isdir(src):shutil.copytree(src,dst)
-              else:shutil.copy2(src,dst)
-          print('Prepared',len(os.listdir('_site')),'top-level entries')
-          PY
-          test -s _site/index.html
-      - name: Configure Pages
-        uses: actions/configure-pages@v5
-      - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
-      - name: Deploy to Pages
-        id: deployment
+      - id: deployment
         uses: actions/deploy-pages@v4
+      - name: Verify live release marker
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          for i in {1..12}; do
+            if [ "$(curl -fsSL "${PAGE_URL%/}/version.txt?build=${GITHUB_SHA}" || true)" = "${GITHUB_SHA}" ]; then exit 0; fi
+            sleep 10
+          done
+          exit 1

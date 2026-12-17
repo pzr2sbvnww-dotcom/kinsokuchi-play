@@ -1,0 +1,89 @@
+// Feature owns its private state. Only the API below is shared.
+export const dependencies = ["dom"];
+export function init(ctx){
+const c=ctx.dom.$('c'),gl=c.getContext('webgl',{alpha:false,antialias:true});if(!gl){ctx.dom.$('status').textContent='WebGLが利用できません。Safariで開いてください。';throw Error('WebGL unavailable')}
+const vs=`attribute vec3 p;attribute vec3 n;attribute vec3 col;attribute vec2 uv;attribute float kind;uniform vec3 eye;uniform float yaw,pitch,aspect;varying vec3 wp,N,C;varying vec2 T;varying float K;void main(){wp=p;N=n;C=col;T=uv;K=kind;vec3 d=p-eye;float cs=cos(yaw),sn=sin(yaw),cp=cos(pitch),sp=sin(pitch);vec3 v=vec3(d.x*cs-d.z*sn,d.y,d.x*sn+d.z*cs);v=vec3(v.x,v.y*cp-v.z*sp,v.z*cp+v.y*sp);gl_Position=vec4(v.x*1.28/aspect,v.y*1.28,1.0002*v.z-.12,v.z);}`;
+const fs=`precision highp float;varying vec3 wp,N,C;varying vec2 T;varying float K;uniform vec3 eye,forward;uniform float lamp,red,houseReveal;float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}void main(){vec3 d=wp-eye;float dist=length(d);vec3 color=C;vec3 normal=normalize(N);if(K<.5){vec2 q=wp.xz;float broad=noise(q*1.6)*.45+noise(q*7.)*.3+noise(q*30.)*.25;float edge=1.4+.075*sin(q.y*.8)+.045*sin(q.y*3.2);float road=1.-smoothstep(edge-.13,edge+.27,abs(q.x));vec2 st=q*26.;vec2 cell=floor(st),r=fract(st)-vec2(.25+.5*hash(cell),.25+.5*hash(cell+19.));float stone=(1.-smoothstep(.14,.40,length(r*vec2(1.,1.5))))*step(.37,hash(cell+7.));float grain=noise(q*95.);vec3 dirt=vec3(.25,.225,.18)*(.58+broad*.9+grain*.19);dirt=mix(dirt,vec3(.43,.43,.39)*(.48+hash(cell+8.)*.65),stone*.76);vec3 mud=vec3(.105,.16,.105)*(.6+broad*.8);color=mix(mud,dirt,road);float puddle=smoothstep(.78,.86,noise(q*vec2(2.4,.85)))*road;color=mix(color,vec3(.14,.20,.23),puddle*.65);}else if(K<1.5){float vein=sin(T.x*22.)*.045;color*=.72+T.y*.46+vein;}if(K>3.5&&K<4.5){float grit=noise(vec2(wp.x*46.+wp.z*41.,wp.y*58.));float stain=noise(vec2(wp.x*19.+wp.z*17.,wp.y*.52));float damp=1.-.38*exp(-wp.y*.8);color*=damp*(.70+.36*stain+.24*grit);color*=.75+.25*abs(dot(normal,normalize(vec3(-.7,.2,.7))));}if(K>6.5&&K<7.5){float ribs=.55+.45*sin((wp.x+wp.z)*95.);float rust=noise(wp.xz*7.+wp.y*3.)*.6+noise(vec2(wp.y*45.,(wp.x+wp.z)*32.))*.4;color=mix(vec3(.18,.19,.18),vec3(.34,.12,.055),smoothstep(.25,.7,rust))*(.65+.35*ribs);}if(K>5.5&&K<6.5){vec2 q=vec2(wp.z,wp.x*2.+wp.y);float soil=noise(q*9.)*.55+noise(q*48.)*.45;float moss=smoothstep(.58,.76,noise(q*5.));float grit=step(.82,noise(q*90.));color=mix(vec3(.13,.105,.075),vec3(.29,.25,.19),soil);color=mix(color,vec3(.13,.19,.085),moss*.65);color+=grit*.085;}if(K>4.5&&K<5.5){float ripple=noise(wp.xz*vec2(5.,14.));float sheen=pow(1.-abs(normalize(d).y),3.);color=mix(vec3(.105,.105,.075),vec3(.19,.23,.25),sheen*.42+ripple*.20);}if(K>8.5&&K<9.5){vec2 q=vec2(wp.x+wp.z*.2,wp.y);float grain=noise(q*vec2(105.,4.));float streak=noise(q*vec2(24.,.9));float worn=noise(q*7.);color*=.64+.38*grain+.28*streak+.18*worn;float cracks=smoothstep(.83,.95,noise(q*vec2(70.,2.)));color*=1.-.26*cracks;}if(K>9.5&&K<10.5){float rough=noise(wp.xz*42.);float grime=noise(wp.xz*3.7);color*=.62+.26*rough+.30*grime;float moss=smoothstep(.66,.9,noise(wp.xz*6.));color=mix(color,vec3(.12,.16,.115),moss*.30);}if(K>10.5&&K<11.5){float plaster=noise(wp.xz*12.+wp.y*vec2(15.,7.));float stain=noise(wp.xz*1.8+wp.y*vec2(2.,.33));color*=.65+.22*plaster+.28*stain;}if(K>11.5&&K<12.5){color*=.68+.25*noise(wp.xz*19.+wp.y*10.)+.24*noise(wp.xz*3.);}if(K>13.5&&K<14.5){
+ vec2 q=wp.xz;float strip=floor(q.x*3.1);
+ float warp=q.x+noise(q*vec2(6.,.75))*.025;
+ float grain=noise(vec2(warp*140.,q.y*2.7));
+ float longGrain=noise(vec2(warp*43.,q.y*.8));
+ float seams=1.-smoothstep(.007,.025,min(fract(q.x*3.1),1.-fract(q.x*3.1)));
+ float join=1.-smoothstep(.006,.018,min(fract(q.y*.51+hash(vec2(strip,3.))),1.-fract(q.y*.51+hash(vec2(strip,3.)))));
+ float wear=noise(q*2.1)*noise(q*7.5);
+ float grime=smoothstep(.43,.74,noise(q*1.8)*.65+noise(q*5.2)*.35);
+ color*=.62+.25*grain+.22*longGrain+.13*hash(vec2(strip,17.))+.12*wear;
+ color*=1.-max(seams*.48,join*.24);
+ color=mix(color,color*vec3(.43,.50,.43),grime*.54);
+}if(K>14.5&&K<15.5){
+ vec2 q=vec2(abs(normal.x)>.5?wp.z:wp.x,wp.y);
+ float plaster=noise(q*33.),patch=noise(q*1.35),run=noise(q*vec2(7.,.42));
+ float damp=(1.-smoothstep(.0,.9,wp.y))*noise(q*2.3);
+ float soot=smoothstep(2.0,3.05,wp.y)*(.40+.60*noise(q*1.8));
+ // Strong damp blooms, trickling water marks and broken plaster. Coarse
+ // outlines are deliberately nonuniform; the material is old, not carpeted.
+ float bloom=smoothstep(.46,.72,patch*.70+noise(q*4.4)*.30);
+ float mildew=smoothstep(.48,.75,noise(q*2.0)*.6+noise(q*11.)*.4);
+ float drip=smoothstep(.55,.78,noise(q*vec2(31.,.7)))*smoothstep(.42,.70,noise(q*vec2(2.5,1.1)))*(.65+.35*sin(q.y*2.9));
+ float chipped=smoothstep(.71,.88,noise(q*18.+vec2(7.,3.)))*bloom;
+ color*=.62+.20*patch+.12*plaster+.08*run-.38*damp-.30*soot;
+ color=mix(color,color*vec3(.40,.47,.35),min(.85,bloom*.65+mildew*.40+drip*.36));
+ color=mix(color,color*vec3(.63,.52,.43),chipped*.55);
+}if(K>15.5&&K<16.5){
+ vec2 q=wp.xz;float weave=.5+.5*sin(q.x*192.)*sin(q.y*135.);
+ color*=.74+.18*weave+.22*noise(q*4.)-.11*noise(q*1.2);
+}if(K>16.5&&K<17.5){
+ vec2 q=abs(normal.y)>.5?wp.xz:vec2(abs(normal.x)>.5?wp.z:wp.x,wp.y);
+ float warp=q.x+.028*noise(q*vec2(4.,.9))+.012*noise(q*vec2(11.,1.9));
+ float grain=noise(vec2(warp*123.,q.y*3.1)),fiber=noise(vec2(warp*51.,q.y*.88));
+ float ring=.5+.5*sin(warp*56.+noise(q*3.)*3.);
+ float worn=noise(q*7.);
+ color*=.61+.27*grain+.23*fiber+.15*ring+.13*worn;
+ color*=1.-.24*smoothstep(.78,.95,noise(q*vec2(63.,1.7)));
+}if(K>17.5&&K<18.5){
+ vec2 q=vec2(abs(normal.x)>.5?wp.z:wp.x,wp.y);
+ float paperGrain=noise(q*58.),stain=noise(q*5.);
+ color*=.71+.16*paperGrain+.18*stain;
+ color*=1.-.26*smoothstep(.74,.94,noise(q*2.1));
+}if(K>18.5&&K<19.5){
+ vec2 q=abs(normal.y)>.5?wp.xz:vec2(abs(normal.x)>.5?wp.z:wp.x,wp.y);
+ vec2 cell=fract(q*9.);float gap=1.-smoothstep(.012,.045,min(min(cell.x,1.-cell.x),min(cell.y,1.-cell.y)));
+ color*=.79+.20*noise(q*15.)-.30*gap;
+}if(K>19.5&&K<20.5){
+ vec2 q=abs(normal.y)>.5?wp.xz:vec2(wp.x+wp.z,wp.y);
+ float fiber=.5+.5*sin(q.x*245.)*sin(q.y*201.);
+ color*=.72+.16*fiber+.20*noise(q*8.)+.11*noise(q*1.8);
+}if(K>20.5&&K<21.5){
+ float tarnish=noise(wp.xz*21.+wp.y*31.);
+ color*=.68+.37*tarnish;
+}if(K>21.5&&K<22.5){color*=.75+.29*noise(wp.xz*12.+wp.y*7.);}
+ if(K>22.5&&K<23.5){color*=.82+.14*noise(wp.xz*44.+wp.y*39.)+.12*noise(wp.xz*8.+wp.y*5.);}
+if(K>23.5&&K<24.5){color*=.85+.14*noise(wp.xz*20.+wp.y*15.);}
+float cone=smoothstep(.78,.965,dot(normalize(d),forward));float l=lamp*cone/(1.+dist*dist*.025);float moon=.57+.15*max(0.,dot(normal,normalize(vec3(-.5,.8,.2))));vec3 lit=color*(vec3(.62,.82,1.04)*moon+vec3(1.35,1.25,1.03)*l);if(K>13.5&&K<24.5){
+ // Interior-only light grading: colder shadow, gentle warm torch, edge/height occlusion.
+ float ambient=.26+.08*max(0.,dot(normal,normalize(vec3(-.4,.8,.25))));
+ float ao=.78+.22*smoothstep(.0,.32,wp.y);
+ float recess=wp.y<-.01?.72:1.;
+ vec3 warm=vec3(1.22,1.115,.96);
+ float tightCone=smoothstep(.945,.991,dot(normalize(d),forward));float shortReach=1./(1.+dist*dist*.40);float narrowTorch=lamp*tightCone*shortReach;lit=color*(vec3(.72,.80,.84)*ambient*ao*recess*.30+warm*narrowTorch*.82);
+ if((K>20.5&&K<22.5)||(K>23.5&&K<24.5))lit+=color*.12*pow(max(0.,dot(normal,-normalize(d))),4.)*l;
+}if(K>2.5&&K<3.5)lit=mix(color,color*.06,red*step(.25,color.r));if(K>7.5&&K<8.5)lit=color;if(K>12.5&&K<13.5){float paper=.88+.12*noise(wp.xy*22.);lit=color*paper*mix(.40,.86,houseReveal);}float farDist=max(0.,dist-24.);float groundMist=exp(-max(0.,wp.y)*.065);float haze=noise(wp.xz*.028)*.35+.83;float fog=1.-exp(-farDist*(.008+.008*groundMist)*haze);vec3 sceneFog=vec3(.047,.066,.086);vec3 result=mix(lit,sceneFog,min(fog,.96));if(K>8.5&&K<12.5){result=mix(sceneFog*.94,result,houseReveal);}gl_FragColor=vec4(result,1.);}`;
+function shader(type,src){let o=gl.createShader(type);gl.shaderSource(o,src);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(o));return o}let program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vs));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,fs));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);
+const skyVS=`attribute vec2 a; varying vec2 v;void main(){v=a;gl_Position=vec4(a,0.,1.);}`;
+const skyFS=`precision mediump float;varying vec2 v;uniform float yaw,pitch,aspect,red;void main(){vec3 q=normalize(vec3(v.x*aspect/1.28,v.y/1.28,1.));float cp=cos(pitch),sp=sin(pitch),cs=cos(yaw),sn=sin(yaw);vec3 r=vec3(q.x,q.y*cp+q.z*sp,q.z*cp-q.y*sp);r=vec3(r.x*cs+r.z*sn,r.y,-r.x*sn+r.z*cs);float h=max(0.,r.y);vec3 color=mix(vec3(.048,.066,.086),vec3(.012,.019,.047),smoothstep(0.,.57,h));vec3 m=normalize(vec3(-.30,.26,.92));float d=length(r-m);float halo=exp(-d*15.)*.105+exp(-d*49.)*.12;float disk=1.-smoothstep(.014,.017,d);float crater=sin(r.x*740.)*sin(r.y*570.)*.07; color+=mix(vec3(.52,.65,.82),vec3(.35,.035,.025),red)*halo; color=mix(color,mix(vec3(.77,.83,.88),vec3(.65,.055,.045),red)+crater,disk);gl_FragColor=vec4(color,1.);}`;
+const skyProgram=gl.createProgram();gl.attachShader(skyProgram,shader(gl.VERTEX_SHADER,skyVS));gl.attachShader(skyProgram,shader(gl.FRAGMENT_SHADER,skyFS));gl.linkProgram(skyProgram);if(!gl.getProgramParameter(skyProgram,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(skyProgram));const skyBuf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,skyBuf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);const skyA=gl.getAttribLocation(skyProgram,'a'),skyU={};for(let n of ['yaw','pitch','aspect','red'])skyU[n]=gl.getUniformLocation(skyProgram,n);
+function drawSky({yaw,pitch,red,buf}){gl.disable(gl.DEPTH_TEST);gl.useProgram(skyProgram);gl.bindBuffer(gl.ARRAY_BUFFER,skyBuf);gl.enableVertexAttribArray(skyA);gl.vertexAttribPointer(skyA,2,gl.FLOAT,false,8,0);gl.uniform1f(skyU.yaw,yaw);gl.uniform1f(skyU.pitch,pitch);gl.uniform1f(skyU.aspect,c.width/c.height);gl.uniform1f(skyU.red,red);gl.drawArrays(gl.TRIANGLES,0,3);gl.useProgram(program);gl.bindBuffer(gl.ARRAY_BUFFER,buf);for(let [name,size,offset] of [['p',3,0],['n',3,3],['col',3,6],['uv',2,9],['kind',1,11]]){let loc=gl.getAttribLocation(program,name);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,size,gl.FLOAT,false,48,offset*4)}gl.enable(gl.DEPTH_TEST);}
+let arr=[],seed=54321;function rnd(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}function vert(p,n,col,uv,k){arr.push(...p,...n,...col,...uv,k)}function tri(a,b,c,col,k=2,uv=[[0,0],[1,0],[.5,1]]){let u=b.map((v,i)=>v-a[i]),v=c.map((v,i)=>v-a[i]),n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],len=Math.hypot(...n)||1;n=n.map(x=>x/len);[a,b,c].forEach((p,i)=>vert(p,n,col,uv[i],k))}function quad(a,b,c,d,col,k=2){tri(a,b,c,col,k,[[0,0],[1,0],[1,1]]);tri(a,c,d,col,k,[[0,0],[1,1],[0,1]])}
+return Object.freeze({
+    get arr(){return arr;},
+    set arr(value){arr=value;},
+    get c(){return c;},
+    get drawSky(){return drawSky;},
+    get gl(){return gl;},
+    get program(){return program;},
+    get quad(){return quad;},
+    get rnd(){return rnd;},
+    get shader(){return shader;},
+    get tri(){return tri;}
+});
+}
