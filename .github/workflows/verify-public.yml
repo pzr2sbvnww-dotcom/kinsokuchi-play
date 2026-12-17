@@ -27,13 +27,13 @@ jobs:
           node --input-type=commonjs <<'JS'
           const {chromium}=require('playwright'), assert=require('node:assert/strict');
           (async()=>{
-            const marker=(await (await fetch(process.env.GAME_URL+'version.txt?verify=f0f5f53747e7')).text()).trim();assert.equal(marker,'f0f5f53747e756513497a33dbeb1a0f1d5f562b2');
+            const marker=(await (await fetch(process.env.GAME_URL+'version.txt?verify=1cac19044933')).text()).trim();assert.equal(marker,'1cac1904493355e2aaa8fc5a4aeee31f887be8b6');
             const browser=await chromium.launch({headless:true,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
             try{
               const errors=[],test=process.env.TEST_CASE;
               const context=await browser.newContext({viewport:{width:320,height:568},hasTouch:true});
               context.setDefaultTimeout(90000);context.setDefaultNavigationTimeout(90000);
-              let page;async function fresh(){if(page)await page.close();page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400&&!r.url().endsWith('favicon.ico'))errors.push(r.status()+' '+r.url())});await page.goto(process.env.GAME_URL+(test==='startup'?'?verify=patrol20-f0f5f53747e7':'?dev=1&verify=patrol20-f0f5f53747e7'),{waitUntil:'domcontentloaded'});await page.locator('#start').waitFor()}
+              let page;async function fresh(){if(page)await page.close();page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400&&!r.url().endsWith('favicon.ico'))errors.push(r.status()+' '+r.url())});await page.goto(process.env.GAME_URL+(test==='startup'?'?verify=patrol20-1cac19044933':'?dev=1&verify=patrol20-1cac19044933'),{waitUntil:'domcontentloaded'});await page.locator('#start').waitFor()}
               await context.addInitScript(()=>{
                 let q=[],t=0,i=0,render=true;
                 const p=WebGLRenderingContext.prototype,locations=new WeakMap(),oldLocation=p.getUniformLocation,oldUniform=p.uniform1f;
@@ -154,8 +154,9 @@ jobs:
                 });
                 let before=await sample();assert.equal(before.enemy.length,3);assert.ok(before.uv[2]>.12&&before.uv[2]<.13,'rear 8-frame atlas');assert.ok(before.width<.7);
                 await frames(6);let moving=await sample();assert.ok(moving.enemy[2]<before.enemy[2]);assert.notEqual(moving.uv[0],before.uv[0],'rear walking changes frames');
+                await page.keyboard.press('f');await frames(5);const litRear=await sample();assert.ok(litRear.uv[2]>.12&&litRear.uv[2]<.13&&litRear.light>.2,'light illuminates the back briefly before the turn');
                 await page.screenshot({path:'patrol-rear.jpg',type:'jpeg',quality:88,timeout:15000}).catch(e=>console.log(e.message));
-                await page.keyboard.press('f');await frames(3);let chasing=await sample();assert.ok(chasing.enemy[2]>moving.enemy[2],'lit player makes wanderer turn and run');assert.ok(chasing.uv[2]>.24&&chasing.uv[2]<.25&&chasing.uv[1]>.5,'front HD running frames selected');assert.ok(chasing.light>.2);
+                await frames(8);let chasing=await sample();assert.ok(chasing.enemy[2]>litRear.enemy[2],'lit player makes wanderer turn and run');assert.ok(chasing.uv[2]>.24&&chasing.uv[2]<.25&&chasing.uv[1]>.5,'front HD running frames selected');assert.ok(chasing.light>.2);
                 await page.screenshot({path:'patrol-front.jpg',type:'jpeg',quality:88,timeout:15000}).catch(e=>console.log(e.message));
                 await page.keyboard.press('f');await frames(2);assert.ok((await sample()).enemy[2]>chasing.enemy[2],'brief pursuit continues after switching off the light');
                 await checkpoint('patrol');await frames(2);let entered=false;
