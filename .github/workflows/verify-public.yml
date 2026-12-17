@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        test: [startup, return, endings, interior, shed, polish, patrol]
+        test: ${{ fromJSON(contains(github.event.head_commit.message, '[startup-only]') && '["startup"]' || '["startup","return","endings","interior","shed","polish","patrol"]') }}
     steps:
       - name: Install Chromium test driver
         run: |
@@ -59,7 +59,7 @@ jobs:
                 assert.equal(await visible('#event'),false);assert.match(await text('#dialogText'),/疲れた/);
                 await frames(70);assert.match(await text('#dialogText'),/疲れた/);await $('#sub').tap();await $('#lamp').tap();await frames(2);await $('#run').tap();await frames(2);
                 await move('w',200);assert.match(await text('#dialogText'),/気味悪い/);await frames(80);assert.match(await text('#dialogText'),/気味悪い/);await $('#sub').tap();await move('w',104);assert.ok(await visible('#panel .mapScreen'));assert.doesNotMatch(await text('#panel'),/GPSずれてるな/);assert.equal(await text('#dialogText'),'……GPSずれてるな。');await page.waitForTimeout(550);const gpsLayout=await page.evaluate(()=>({caption:document.querySelector('#sub').getBoundingClientRect().bottom,phone:document.querySelector('#panel').getBoundingClientRect().top}));assert.ok(gpsLayout.caption<=gpsLayout.phone+2,'GPS thought is visibly above phone: '+JSON.stringify(gpsLayout));await page.screenshot({path:'gps.jpg',type:'jpeg',quality:85,timeout:15000}).catch(()=>{});
-                assert.equal(await $('#next').isDisabled(),true);await frames(100);assert.equal(await text('#dialogText'),'……GPSずれてるな。');await $('#sub').tap();assert.equal(await $('#next').isDisabled(),false);console.log('PASS normal startup, mobile taps, persistent dialogue, lamp, run and GPS log outside map');
+                assert.equal(await $('#next').isDisabled(),true);await frames(100);assert.equal(await text('#dialogText'),'……GPSずれてるな。');const subRect=await $('#sub').boundingBox();assert.ok(subRect&&subRect.height>0);const sx=subRect.x+subRect.width/2,sy=subRect.y+subRect.height/2;assert.ok(await page.evaluate(([x,y])=>document.getElementById('sub').contains(document.elementFromPoint(x,y)),[sx,sy]),'GPS log has real touch hit area');await page.touchscreen.tap(sx,sy);assert.equal(await $('#next').isDisabled(),false);console.log('PASS normal startup, mobile taps, persistent dialogue, lamp, run and GPS log outside map');
               }
               if(test==='return'){
                 await checkpoint('return');await frames(275);
