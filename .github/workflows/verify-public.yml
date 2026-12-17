@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        test: [startup, return, endings, interior, shed]
+        test: [startup, return, endings, interior, shed, polish]
     steps:
       - name: Install Chromium test driver
         run: |
@@ -32,7 +32,7 @@ jobs:
               const errors=[],test=process.env.TEST_CASE;
               const context=await browser.newContext({viewport:{width:320,height:568},hasTouch:true});
               context.setDefaultTimeout(90000);context.setDefaultNavigationTimeout(90000);
-              let page;async function fresh(){if(page)await page.close();page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400&&!r.url().endsWith('favicon.ico'))errors.push(r.status()+' '+r.url())});await page.goto(process.env.GAME_URL+(test==='startup'?'?verify=escape-4122740c1b5a':'?dev=1&verify=escape-4122740c1b5a'),{waitUntil:'domcontentloaded'});await page.locator('#start').waitFor()}
+              let page;async function fresh(){if(page)await page.close();page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400&&!r.url().endsWith('favicon.ico'))errors.push(r.status()+' '+r.url())});await page.goto(process.env.GAME_URL+(test==='startup'?'?verify=polish-cbd52e6bc73a':'?dev=1&verify=polish-cbd52e6bc73a'),{waitUntil:'domcontentloaded'});await page.locator('#start').waitFor()}
               await context.addInitScript(()=>{
                 let q=[],t=0,i=0,render=true;
                 const p=WebGLRenderingContext.prototype;
@@ -53,7 +53,8 @@ jobs:
                 for(let i=0;i<19;i++)await click('#next');
                 assert.equal(await visible('#event'),false);assert.match(await text('#dialogText'),/疲れた/);
                 await frames(70);await $('#lamp').tap();await frames(2);await $('#run').tap();await frames(2);
-                console.log('PASS normal startup, mobile taps, story dialogue, lamp and run');
+                await move('w',304);assert.ok(await visible('#panel .mapScreen'));assert.doesNotMatch(await text('#panel'),/GPSずれてるな/);assert.equal(await text('#dialogText'),'……GPSずれてるな。');await page.waitForTimeout(550);const gpsLayout=await page.evaluate(()=>({caption:document.querySelector('#sub').getBoundingClientRect().bottom,phone:document.querySelector('#panel').getBoundingClientRect().top}));assert.ok(gpsLayout.caption<=gpsLayout.phone+2,'GPS thought is visibly above phone: '+JSON.stringify(gpsLayout));await page.screenshot({path:'gps.jpg',type:'jpeg',quality:85,timeout:15000}).catch(()=>{});
+                console.log('PASS normal startup, mobile taps, story dialogue, lamp, run and GPS log outside map');
               }
               if(test==='return'){
                 await checkpoint('return');await frames(275);
@@ -110,12 +111,23 @@ jobs:
               if(test==='interior'){
                 await checkpoint('stairs');assert.equal(await text('#houseAction'),'1階へ下りる');await move('w',24);await click('#houseAction');await frames(3);
                 assert.equal(await text('#houseAction'),'2階へ上る');await page.screenshot({path:'stairs.jpg',type:'jpeg',quality:85,timeout:15000}).catch(e=>console.log('Optional scene capture unavailable: '+e.message));await click('#houseAction');await frames(3);assert.equal(await text('#houseAction'),'1階へ下りる');
-                await checkpoint('archivewall');await page.keyboard.down('Shift');await move('w',20);await page.keyboard.up('Shift');await frames(2);await click('#houseAction');assert.ok(await visible('#archiveChoiceMenu'));await $('#archiveChoiceMenu button').first().click();assert.ok(await visible('#diaryReader'));for(let i=0;i<20&&await visible('#diaryReader');i++)await click('#diaryNext');await click('#dialogNext');assert.ok(await visible('#archiveChoiceMenu'));console.log('PASS stairs and diary selection');
+                await checkpoint('archivewall');await page.keyboard.down('Shift');await move('w',20);await page.keyboard.up('Shift');await frames(2);await click('#houseAction');assert.ok(await visible('#archiveChoiceMenu'));await $('#archiveChoiceMenu button').first().click();assert.ok(await visible('#diaryReader'));for(let i=0;i<20&&await visible('#diaryReader');i++)await click('#diaryNext');assert.equal(await text('#dialogText'),'寂しい…。');await click('#dialogNext');assert.equal(await text('#dialogText'),'あの男も同じことを言っていた…もしかして。');await click('#dialogNext');assert.ok(await visible('#archiveChoiceMenu'));console.log('PASS stairs, diary selection and both ambiguous reflections');
                 await fresh();await checkpoint('bedroom');await hold('#houseAction',700);await frames(3);assert.match(await text('#houseAction'),/押入れから出る/);await click('#houseAction');await frames(2);assert.equal(await visible('#bedroomBoard'),false);
                 await checkpoint('exitdoor');await hold('#houseAction',100);await frames(34);assert.match(await text('#hud'),/農道/);
                 assert.equal(await text('#houseHint'),'古民家から脱出した。');assert.ok(await visible('#houseHint'));assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector('#houseHint')).zIndex),'41');
                 await frames(50);assert.equal(await text('#houseHint'),'古民家から脱出した。');await frames(8);assert.equal(await text('#houseHint'),'');console.log('PASS escape notice stays visible across the transition for 4.5 seconds');
                 console.log('PASS stairs both directions, diary menu, hiding hold, escape');
+              }
+              if(test==='polish'){
+                const sprite=()=>page.evaluate(()=>{const gl=document.getElementById('c').getContext('webgl'),p=gl.getParameter(gl.CURRENT_PROGRAM);const read=n=>{const l=gl.getUniformLocation(p,n);return l===null?null:gl.getUniform(p,l)};return {light:read('light'),peek:read('peek'),rear:read('illumination')}});
+                const shot=async name=>page.screenshot({path:name+'.jpg',type:'jpeg',quality:88,timeout:15000}).catch(e=>console.log('Optional capture unavailable: '+e.message));
+                await checkpoint('chase');await page.waitForTimeout(1100);await frames(2);assert.equal(await text('#dialogText'),'いた。');assert.ok((await sprite()).light>.30,'enemy billboard is lit in the hallway');await shot('encounter');console.log('PASS encounter lighting');
+                await checkpoint('peek');await frames(60);assert.equal(await text('#houseAction'),'覗く');await click('#houseAction');await frames(20);assert.ok((await sprite()).rear>0,'rear-facing figure before turn');await shot('closet-rear');await frames(141);let face=await sprite();assert.equal(face.peek,0,'uses the regular front portrait, not the jumpscare face');assert.ok(face.light>=.25);assert.match(await $('#archiveHideMask').getAttribute('class'),/is-peeking/);await shot('closet-front');await frames(38);assert.doesNotMatch(await $('#archiveHideMask').getAttribute('class'),/is-peeking/);console.log('PASS two-second front-facing turn before hiding view closes');
+                await checkpoint('bedroom');const gap=()=>$('#bedroomBoard').evaluate(e=>parseFloat(e.style.getPropertyValue('--board-gap'))||0);const btn=await $('#houseAction').boundingBox();await page.mouse.move(btn.x+btn.width/2,btn.y+btn.height/2);await page.mouse.down();try{
+                  await frames(155);assert.equal(await gap(),0);await frames(3);const shake=await $('#bedroomBoard .hide-sliding-door').evaluate(e=>e.style.transform);assert.match(shake,/translate\\([^)]*px/);await shot('first-impact');
+                  await frames(357);assert.equal(await gap(),0,'quiet and shut');await frames(5);assert.ok(await gap()>17,'second strike opens the door rapidly');await shot('second-pull');await frames(180);
+                }finally{await page.mouse.up()}
+                await frames(3);assert.match(await text('#houseAction'),/押入れから出る/);console.log('PASS board closed in silence, fast second pull, hold and release');
               }
               if(test==='shed'){
                 await click('#captureTest');await frames(70);assert.match(await text('#status'),/GAME OVER/);
@@ -127,7 +139,7 @@ jobs:
           })().catch(e=>{console.error(e);process.exit(1)});
           JS
       - name: Save requested scene snapshots
-        if: always() && (matrix.test == 'return' || matrix.test == 'interior')
+        if: always() && (matrix.test == 'return' || matrix.test == 'interior' || matrix.test == 'polish' || matrix.test == 'startup')
         uses: actions/upload-artifact@v4
         with:
           name: scene-${{ matrix.test }}
