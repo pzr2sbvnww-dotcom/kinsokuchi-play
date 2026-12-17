@@ -27,15 +27,19 @@ jobs:
           node --input-type=commonjs <<'JS'
           const {chromium}=require('playwright'), assert=require('node:assert/strict');
           (async()=>{
+            const marker=(await (await fetch(process.env.GAME_URL+'version.txt?verify=efa8b93c9428')).text()).trim();assert.equal(marker,'efa8b93c9428ab75906b313713dd126d3f59d16e');
             const browser=await chromium.launch({headless:true,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
             try{
               const errors=[],test=process.env.TEST_CASE;
               const context=await browser.newContext({viewport:{width:320,height:568},hasTouch:true});
               context.setDefaultTimeout(90000);context.setDefaultNavigationTimeout(90000);
-              let page;async function fresh(){if(page)await page.close();page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400&&!r.url().endsWith('favicon.ico'))errors.push(r.status()+' '+r.url())});await page.goto(process.env.GAME_URL+(test==='startup'?'?verify=polish-cbd52e6bc73a':'?dev=1&verify=polish-cbd52e6bc73a'),{waitUntil:'domcontentloaded'});await page.locator('#start').waitFor()}
+              let page;async function fresh(){if(page)await page.close();page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400&&!r.url().endsWith('favicon.ico'))errors.push(r.status()+' '+r.url())});await page.goto(process.env.GAME_URL+(test==='startup'?'?verify=patrol20-efa8b93c9428':'?dev=1&verify=patrol20-efa8b93c9428'),{waitUntil:'domcontentloaded'});await page.locator('#start').waitFor()}
               await context.addInitScript(()=>{
                 let q=[],t=0,i=0,render=true;
-                const p=WebGLRenderingContext.prototype;
+                const p=WebGLRenderingContext.prototype,locations=new WeakMap(),oldLocation=p.getUniformLocation,oldUniform=p.uniform1f;
+                window.__reds=[];
+                p.getUniformLocation=function(program,name){const loc=oldLocation.call(this,program,name);if(loc)locations.set(loc,name);return loc};
+                p.uniform1f=function(loc,value){if(loc&&locations.get(loc)==='red'){window.__reds.push(value);if(window.__reds.length>12)window.__reds.shift()}return oldUniform.call(this,loc,value)};
                 for(const name of ['drawArrays','drawElements','clear']){
                   const old=p[name];p[name]=function(...args){if(render)return old.apply(this,args)};
                 }
@@ -43,6 +47,7 @@ jobs:
                 window.__verifyFrames=n=>{for(let j=0;j<n;j++){const a=q;q=[];t+=50;i++;render=i%24===0||j===n-1;try{a.forEach(f=>f(t))}finally{render=true}}};
               });
               const $=s=>page.locator(s),frames=n=>page.evaluate(n=>window.__verifyFrames(n),n),visible=s=>$(s).isVisible(),click=s=>$(s).click({force:true}),text=s=>page.evaluate(s=>document.querySelector(s)?.textContent??'',s);
+              const drain=()=>page.evaluate(()=>{const b=document.getElementById('sub');for(let i=0;i<40&&b.style.display==='block';i++)b.click()});
               const move=async(k,n)=>{await page.keyboard.down(k);try{await frames(n)}finally{await page.keyboard.up(k)}};
               const hold=async(s,n)=>{const b=await $(s).boundingBox();assert.ok(b);await page.mouse.move(b.x+b.width/2,b.y+b.height/2);await page.mouse.down();try{await frames(n)}finally{await page.mouse.up()}};
               await fresh();assert.ok(await page.evaluate(()=>!!document.getElementById('c').getContext('webgl')));await frames(2);
@@ -52,16 +57,22 @@ jobs:
                 await $('#start').tap();assert.ok(await visible('#event'));await $('#playerName').fill('テスト');await click('#next');
                 for(let i=0;i<19;i++)await click('#next');
                 assert.equal(await visible('#event'),false);assert.match(await text('#dialogText'),/疲れた/);
-                await frames(70);await $('#lamp').tap();await frames(2);await $('#run').tap();await frames(2);
-                await move('w',304);assert.ok(await visible('#panel .mapScreen'));assert.doesNotMatch(await text('#panel'),/GPSずれてるな/);assert.equal(await text('#dialogText'),'……GPSずれてるな。');await page.waitForTimeout(550);const gpsLayout=await page.evaluate(()=>({caption:document.querySelector('#sub').getBoundingClientRect().bottom,phone:document.querySelector('#panel').getBoundingClientRect().top}));assert.ok(gpsLayout.caption<=gpsLayout.phone+2,'GPS thought is visibly above phone: '+JSON.stringify(gpsLayout));await page.screenshot({path:'gps.jpg',type:'jpeg',quality:85,timeout:15000}).catch(()=>{});
-                console.log('PASS normal startup, mobile taps, story dialogue, lamp, run and GPS log outside map');
+                await frames(70);assert.match(await text('#dialogText'),/疲れた/);await $('#sub').tap();await $('#lamp').tap();await frames(2);await $('#run').tap();await frames(2);
+                await move('w',200);assert.match(await text('#dialogText'),/気味悪い/);await frames(80);assert.match(await text('#dialogText'),/気味悪い/);await $('#sub').tap();await move('w',104);assert.ok(await visible('#panel .mapScreen'));assert.doesNotMatch(await text('#panel'),/GPSずれてるな/);assert.equal(await text('#dialogText'),'……GPSずれてるな。');await page.waitForTimeout(550);const gpsLayout=await page.evaluate(()=>({caption:document.querySelector('#sub').getBoundingClientRect().bottom,phone:document.querySelector('#panel').getBoundingClientRect().top}));assert.ok(gpsLayout.caption<=gpsLayout.phone+2,'GPS thought is visibly above phone: '+JSON.stringify(gpsLayout));await page.screenshot({path:'gps.jpg',type:'jpeg',quality:85,timeout:15000}).catch(()=>{});
+                assert.equal(await $('#next').isDisabled(),true);await frames(100);assert.equal(await text('#dialogText'),'……GPSずれてるな。');await $('#sub').tap();assert.equal(await $('#next').isDisabled(),false);console.log('PASS normal startup, mobile taps, persistent dialogue, lamp, run and GPS log outside map');
               }
               if(test==='return'){
                 await checkpoint('return');await frames(275);
-                await move('w',499);assert.doesNotMatch(await text('#dialogText'),/うわっ！？/);await move('w',1);
-                assert.equal(await text('#dialogText'),'うわっ！？');console.log('PASS elapsed walk before static');await frames(80);assert.match(await text('#hud'),/農道/);
-                await frames(2);assert.match(await text('#hud'),/古民家前/);await frames(68);console.log('PASS warp swap');assert.equal(await text('#dialogText'),'……え？');
-                await frames(421);assert.match(await text('#hud'),/古民家の裏へ/);assert.equal(await visible('#endingUI'),false);
+                assert.equal(await text('#dialogText'),'とにかく走った。');await drain();
+                assert.ok((await page.evaluate(()=>window.__reds)).includes(1),'red moon on return road');
+                await page.keyboard.down('Shift');try{await move('w',399);assert.doesNotMatch(await text('#dialogText'),/うわっ！？/);await move('w',1)}finally{await page.keyboard.up('Shift')}
+                assert.equal(await text('#dialogText'),'うわっ！？');console.log('PASS 20-second running distance');await frames(80);assert.match(await text('#hud'),/農道/);
+                await frames(2);assert.match(await text('#hud'),/古民家前/);await frames(68);assert.equal(await text('#dialogText'),'うわっ！？');await click('#sub');assert.ok((await page.evaluate(()=>window.__reds)).includes(1),'moon remains red after warp');
+                for(const line of ['……え？','……嘘だろ。','なんで……またここに……。','ずっと真っ直ぐ走ってきたのに……。','……本当に、帰れないのか……？']){
+                  if(line==='……本当に、帰れないのか……？')await frames(50);
+                  assert.equal(await text('#dialogText'),line);await frames(30);assert.equal(await text('#dialogText'),line);await click('#sub');
+                }
+                assert.match(await text('#hud'),/古民家の裏へ/);assert.equal(await visible('#endingUI'),false);
                 await move('w',190);await move('d',78);await move('w',174);await move('a',85);
                 assert.equal(await text('#dialogText'),'…………。');
                 for(let i=0;i<6;i++)await click('#dialogNext');
@@ -81,23 +92,23 @@ jobs:
                 assert.ok(await readYaw()<yaw-.5,'touch can pan to the left');
                 await page.screenshot({path:'yard-left.jpg',type:'jpeg',quality:85,timeout:15000}).catch(e=>console.log(e.message));
                 console.log('PASS mobile touch view rotation at junction');
-                console.log('PASS live 25-second walk, 7.45-second warp, farmhouse wall, right side and physical rear junction');
+                console.log('PASS live 20-second run, 7.45-second warp, farmhouse wall, right side and physical rear junction');
               }
               if(test==='endings'){
                 await click('[data-ending-checkpoint="junction"]');await frames(1);
                 const pick=id=>'[data-ending-choice="'+id+'"]',step=()=>$('#endingUI').getAttribute('data-step');
                 assert.equal(await $(pick('06')).isDisabled(),true);
                 for(const id of ['01','02','03','04','05','06']){
-                  await click(pick(['03','05'].includes(id)?'left':id));await frames(1);
+                  await click(pick(['03','05'].includes(id)?'left':id));await frames(1);if(id==='01'||id==='02'||id==='03'||id==='05')assert.ok((await page.evaluate(()=>window.__reds)).includes(1),'otherworld ending sky is red');
                   let loops=0;
                   while(await step()!=='result'&&loops++<450){
                     const type=await step();
                     if(type==='line'){await page.evaluate(()=>{for(let i=0;i<30&&document.getElementById('endingUI').dataset.step==='line';i++)document.getElementById('sub').click()});await frames(1)}
                     else if(type==='choice')await click(pick(id));
                     else if(type==='action'){await click('#endingOptions button');await frames(1)}
-                    else if(type==='explore'){await $('#endingOptions button').first().click();await $('#endingOptions button').last().click();await frames(1)}
+                    else if(type==='explore'){await $('#endingOptions button').first().click();await click('#sub');await $('#endingOptions button').last().click();await frames(1)}
                     else if(type==='walk')await move('w',160);
-                    else if(type==='hold')await hold('#endingOptions button',145);
+                    else if(type==='hold'){await hold('#endingOptions button',145);if(await step()==='hold'){await drain();await frames(1)}}
                     else if(type==='wait'||type==='auto')await frames(100);
                     else throw Error('Unexpected route step '+type);
                   }
@@ -122,12 +133,19 @@ jobs:
                 const sprite=()=>page.evaluate(()=>{const gl=document.getElementById('c').getContext('webgl'),p=gl.getParameter(gl.CURRENT_PROGRAM);const read=n=>{const l=gl.getUniformLocation(p,n);return l===null?null:gl.getUniform(p,l)};return {light:read('light'),peek:read('peek'),rear:read('illumination')}});
                 const shot=async name=>page.screenshot({path:name+'.jpg',type:'jpeg',quality:88,timeout:15000}).catch(e=>console.log('Optional capture unavailable: '+e.message));
                 await checkpoint('chase');await page.waitForTimeout(1100);await frames(2);assert.equal(await text('#dialogText'),'いた。');assert.ok((await sprite()).light>.30,'enemy billboard is lit in the hallway');await shot('encounter');console.log('PASS encounter lighting');
-                await checkpoint('peek');await frames(60);assert.equal(await text('#houseAction'),'覗く');await click('#houseAction');await frames(20);assert.ok((await sprite()).rear>0,'rear-facing figure before turn');await shot('closet-rear');await frames(141);let face=await sprite();assert.equal(face.peek,0,'uses the regular front portrait, not the jumpscare face');assert.ok(face.light>=.25);assert.match(await $('#archiveHideMask').getAttribute('class'),/is-peeking/);await shot('closet-front');await frames(38);assert.doesNotMatch(await $('#archiveHideMask').getAttribute('class'),/is-peeking/);console.log('PASS two-second front-facing turn before hiding view closes');
-                await checkpoint('bedroom');const gap=()=>$('#bedroomBoard').evaluate(e=>parseFloat(e.style.getPropertyValue('--board-gap'))||0);const btn=await $('#houseAction').boundingBox();await page.mouse.move(btn.x+btn.width/2,btn.y+btn.height/2);await page.mouse.down();try{
+                const grainLayer=id=>page.evaluate(id=>{const a=document.getElementById('grain'),b=document.getElementById(id),g=getComputedStyle(a),h=getComputedStyle(b);return Number(g.zIndex)>Number(h.zIndex)&&Number(g.opacity)>0&&a.getBoundingClientRect().height>=innerHeight-1},id);
+                await checkpoint('peek');await frames(60);assert.ok(await grainLayer('archiveHideMask'),'grain overlays closet');assert.equal(await text('#houseAction'),'覗く');await click('#houseAction');await frames(20);assert.ok((await sprite()).rear>0,'rear-facing figure before turn');await shot('closet-rear');await frames(141);let face=await sprite();assert.equal(face.peek,0,'uses the regular front portrait, not the jumpscare face');assert.ok(face.light>=.25);assert.match(await $('#archiveHideMask').getAttribute('class'),/is-peeking/);await shot('closet-front');await frames(38);assert.doesNotMatch(await $('#archiveHideMask').getAttribute('class'),/is-peeking/);console.log('PASS two-second front-facing turn before hiding view closes');
+                await checkpoint('bedroom');assert.ok(await grainLayer('bedroomBoard'),'grain overlays board');const gap=()=>$('#bedroomBoard').evaluate(e=>parseFloat(e.style.getPropertyValue('--board-gap'))||0);const btn=await $('#houseAction').boundingBox();await page.mouse.move(btn.x+btn.width/2,btn.y+btn.height/2);await page.mouse.down();try{
                   await frames(155);assert.equal(await gap(),0);await frames(3);const shake=await $('#bedroomBoard .hide-sliding-door').evaluate(e=>e.style.transform);assert.ok(shake.includes('px'));await shot('first-impact');
                   await frames(357);assert.equal(await gap(),0,'quiet and shut');await frames(5);assert.ok(await gap()>17,'second strike opens the door rapidly');await shot('second-pull');await frames(180);
                 }finally{await page.mouse.up()}
-                await frames(3);assert.match(await text('#houseAction'),/押入れから出る/);console.log('PASS board closed in silence, fast second pull, hold and release');
+                await frames(3);assert.match(await text('#houseAction'),/押入れから出る/);console.log('PASS board closed in silence, fast second pull, hold and release; white grain over both hiding views');
+                await checkpoint('exitdoor');await page.waitForTimeout(800);await frames(1);
+                const enemy=()=>page.evaluate(()=>{const gl=document.getElementById('c').getContext('webgl'),p=gl.getParameter(gl.CURRENT_PROGRAM),u=gl.getUniformLocation(p,'enemy');return u?Array.from(gl.getUniform(p,u)):null});
+                let previous=await enemy(),travel=0;assert.ok(previous);
+                for(let i=0;i<34;i++){await frames(5);const now=await enemy();assert.ok(now,'patrolling wanderer must still be rendered');const d=Math.hypot(now[0]-previous[0],now[2]-previous[2]);assert.ok(d<.27,'no teleport: '+d);travel+=d;previous=now}
+                assert.ok(travel>6);console.log('PASS walking patrol with continuous rendered coordinates');
+                
               }
               if(test==='shed'){
                 await click('#captureTest');await frames(70);assert.match(await text('#status'),/GAME OVER/);
