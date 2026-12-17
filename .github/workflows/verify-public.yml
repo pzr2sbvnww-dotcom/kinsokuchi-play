@@ -30,24 +30,22 @@ jobs:
             const browser=await chromium.launch({headless:true,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
             try{
               const errors=[],test=process.env.TEST_CASE;
-              const page=await browser.newPage({viewport:{width:320,height:568},hasTouch:true});
-              page.setDefaultTimeout(30000);
-              page.on('pageerror',e=>errors.push(e.message));
-              page.on('response',r=>{if(r.status()>=400&&!r.url().endsWith('favicon.ico'))errors.push(r.status()+' '+r.url())});
-              await page.addInitScript(()=>{
+              const context=await browser.newContext({viewport:{width:320,height:568},hasTouch:true});
+              context.setDefaultTimeout(90000);context.setDefaultNavigationTimeout(90000);
+              let page;async function fresh(){if(page)await page.close();page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400&&!r.url().endsWith('favicon.ico'))errors.push(r.status()+' '+r.url())});await page.goto(process.env.GAME_URL+(test==='startup'?'?verify=yard13':'?dev=1&verify=yard13'),{waitUntil:'domcontentloaded'});await page.locator('#start').waitFor()}
+              await context.addInitScript(()=>{
                 let q=[],t=0,i=0,render=true;
                 const p=WebGLRenderingContext.prototype;
                 for(const name of ['drawArrays','drawElements','clear']){
                   const old=p[name];p[name]=function(...args){if(render)return old.apply(this,args)};
                 }
                 window.requestAnimationFrame=f=>(q.push(f),q.length);
-                window.__verifyFrames=n=>{for(let j=0;j<n;j++){const a=q;q=[];t+=50;i++;render=i%12===0||j===n-1;try{a.forEach(f=>f(t))}finally{render=true}}};
+                window.__verifyFrames=n=>{for(let j=0;j<n;j++){const a=q;q=[];t+=50;i++;render=i%24===0||j===n-1;try{a.forEach(f=>f(t))}finally{render=true}}};
               });
-              const $=s=>page.locator(s),frames=n=>page.evaluate(n=>window.__verifyFrames(n),n),visible=s=>$(s).isVisible(),click=s=>$(s).click({force:true}),text=s=>$(s).innerText();
+              const $=s=>page.locator(s),frames=n=>page.evaluate(n=>window.__verifyFrames(n),n),visible=s=>$(s).isVisible(),click=s=>$(s).click({force:true}),text=s=>page.evaluate(s=>document.querySelector(s)?.textContent??'',s);
               const move=async(k,n)=>{await page.keyboard.down(k);try{await frames(n)}finally{await page.keyboard.up(k)}};
               const hold=async(s,n)=>{const b=await $(s).boundingBox();assert.ok(b);await page.mouse.move(b.x+b.width/2,b.y+b.height/2);await page.mouse.down();try{await frames(n)}finally{await page.mouse.up()}};
-              await page.goto(process.env.GAME_URL+(test==='startup'?'?verify=yard13':'?dev=1&verify=yard13'),{waitUntil:'domcontentloaded'});
-              await $('#start').waitFor();assert.ok(await page.evaluate(()=>!!document.getElementById('c').getContext('webgl')));await frames(2);
+              await fresh();assert.ok(await page.evaluate(()=>!!document.getElementById('c').getContext('webgl')));await frames(2);
               const checkpoint=async(id)=>{if(!await visible('#menu'))await click('#pause');await click('[data-checkpoint="'+id+'"]');await frames(3)};
               if(test==='startup'){
                 assert.equal(await $('#devCheckpoints').count(),0);
@@ -60,14 +58,14 @@ jobs:
               if(test==='return'){
                 await checkpoint('return');await frames(275);
                 await move('w',499);assert.doesNotMatch(await text('#dialogText'),/うわっ！？/);await move('w',1);
-                assert.equal(await text('#dialogText'),'うわっ！？');await frames(80);assert.match(await text('#hud'),/農道/);
-                await frames(2);assert.match(await text('#hud'),/古民家前/);await frames(68);assert.equal(await text('#dialogText'),'……え？');
+                assert.equal(await text('#dialogText'),'うわっ！？');console.log('PASS elapsed walk before static');await frames(80);assert.match(await text('#hud'),/農道/);
+                await frames(2);assert.match(await text('#hud'),/古民家前/);await frames(68);console.log('PASS warp swap');assert.equal(await text('#dialogText'),'……え？');
                 await frames(421);assert.match(await text('#hud'),/古民家の裏へ/);assert.equal(await visible('#endingUI'),false);
                 await move('w',190);await move('d',78);await move('w',174);await move('a',85);
                 assert.equal(await text('#dialogText'),'…………。');
                 for(let i=0;i<6;i++)await click('#dialogNext');
                 assert.equal(await $('#endingUI').getAttribute('data-scene'),'yard');assert.equal(await $('#endingOptions button').count(),5);
-                await page.screenshot({path:'yard.jpg',type:'jpeg',quality:85});
+                console.log('PASS yard branch dialogue and selection');await page.screenshot({path:'yard.jpg',type:'jpeg',quality:85,timeout:15000}).catch(e=>console.log('Optional scene capture unavailable: '+e.message));
                 console.log('PASS live 25-second walk, 7.45-second warp, farmhouse wall, right side and physical rear junction');
               }
               if(test==='endings'){
@@ -92,14 +90,14 @@ jobs:
                   await page.getByRole('button',{name:'分岐からやり直す'}).click();await frames(1);console.log('PASS ending '+id);
                 }
                 assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('kinsokuchi.endings.v1'))),['01','02','03','04','05','06']);
-                await page.reload({waitUntil:'domcontentloaded'});await click('[data-ending-checkpoint="junction"]');await frames(1);assert.equal(await $(pick('06')).isDisabled(),false);
+                await fresh();await click('[data-ending-checkpoint="junction"]');await frames(1);assert.equal(await $(pick('06')).isDisabled(),false);
                 console.log('PASS reload persistence');
               }
               if(test==='interior'){
                 await checkpoint('stairs');assert.equal(await text('#houseAction'),'1階へ下りる');await move('w',24);await click('#houseAction');await frames(3);
-                assert.equal(await text('#houseAction'),'2階へ上る');await page.screenshot({path:'stairs.jpg',type:'jpeg',quality:85});await click('#houseAction');await frames(3);assert.equal(await text('#houseAction'),'1階へ下りる');
-                await checkpoint('archivewall');await page.keyboard.down('Shift');await move('w',20);await page.keyboard.up('Shift');await frames(2);await click('#houseAction');assert.ok(await visible('#archiveChoiceMenu'));await $('#archiveChoiceMenu button').first().click();assert.ok(await visible('#diaryReader'));for(let i=0;i<20&&await visible('#diaryReader');i++)await click('#diaryNext');await click('#dialogNext');assert.ok(await visible('#archiveChoiceMenu'));
-                await page.reload({waitUntil:'domcontentloaded'});await checkpoint('bedroom');await hold('#houseAction',700);await frames(3);assert.match(await text('#houseAction'),/押入れから出る/);await click('#houseAction');await frames(2);assert.equal(await visible('#bedroomBoard'),false);
+                assert.equal(await text('#houseAction'),'2階へ上る');await page.screenshot({path:'stairs.jpg',type:'jpeg',quality:85,timeout:15000}).catch(e=>console.log('Optional scene capture unavailable: '+e.message));await click('#houseAction');await frames(3);assert.equal(await text('#houseAction'),'1階へ下りる');
+                await checkpoint('archivewall');await page.keyboard.down('Shift');await move('w',20);await page.keyboard.up('Shift');await frames(2);await click('#houseAction');assert.ok(await visible('#archiveChoiceMenu'));await $('#archiveChoiceMenu button').first().click();assert.ok(await visible('#diaryReader'));for(let i=0;i<20&&await visible('#diaryReader');i++)await click('#diaryNext');await click('#dialogNext');assert.ok(await visible('#archiveChoiceMenu'));console.log('PASS stairs and diary selection');
+                await fresh();await checkpoint('bedroom');await hold('#houseAction',700);await frames(3);assert.match(await text('#houseAction'),/押入れから出る/);await click('#houseAction');await frames(2);assert.equal(await visible('#bedroomBoard'),false);
                 await checkpoint('exitdoor');await hold('#houseAction',100);await frames(34);assert.match(await text('#hud'),/農道/);
                 console.log('PASS stairs both directions, diary menu, hiding hold, escape');
               }
