@@ -1,3 +1,4 @@
+import {endingSky} from './sky-palette.js';
 import {createEndingSprites} from './sprites.js';
 // Small, lazy-built scene meshes. The existing renderer owns the GPU program.
 // No original terrain or room buffers are mutated.
@@ -16,15 +17,15 @@ export function init(ctx){
    const skin=type==='villager'?[.44,.39,.29]:[.64,.53,.44], cloth=type==='mio'?[.13,.18,.24]:type==='soumei'?[.64,.60,.49]:[.27,.22,.16];
    if(lying){orb(x,.22,z,.26,.18,.68,cloth);orb(x,.22,z-.72,.16,.15,.17,skin);return}
    tube(x,0,z,.115,.7,[.12,.13,.15],.1);tube(x,.65,z,.27,.6,cloth,.18);orb(x,1.46,z,.145,.19,.15,skin);orb(x,1.55,z+.055,.16,.16,.15,[.065,.052,.039]);box(x-.27,.75,z,.12,.48,.13,cloth);box(x+.27,.75,z,.12,.48,.13,cloth);
-   if(type==='mio'){box(x,.54,z,.46,.34,.26,[.13,.15,.20]);box(x,1.13,z-.135,.16,.14,.025,[.61,.60,.53]);box(x,1.03,z-.15,.045,.18,.025,[.40,.12,.10])}
+   if(type==='mio'){box(x,.54,z,.46,.34,.26,[.13,.15,.20]);t([x-.19,1.24,z-.14],[x+.19,1.24,z-.14],[x,1.04,z-.17],[.71,.71,.65],4);box(x,1.02,z-.16,.055,.14,.025,[.40,.12,.10])}
   }
   function scarecrow(x,z,h=1.7,heading=Math.PI){
    if(sprites.ready('scarecrow')){actors.push({x,z,h,type:'scarecrow',heading});return}
    box(x-.13,0,z,.14,h*.43,.17,wood);box(x+.13,0,z,.14,h*.43,.17,wood);
-   box(x,h*.41,z,.44,h*.37,.21,[.25,.22,.17],4);box(x,h*.67,z,1.16,.12,.16,wood,4);orb(x,h*.87,z,.16,.21,.15,[.35,.28,.15],4);
+   box(x,h*.41,z,.44,h*.37,.21,[.25,.22,.17],4);box(x,h*.67,z,1.16,.12,.16,wood,4);orb(x,h*.87,z,.16,.21,.15,[.35,.28,.15],4);tube(x,h*1.045,z,.26,.035,[.45,.33,.15],.26);tube(x,h*1.07,z,.145,.12,[.46,.34,.17],.10);
   }
   function ground(col=dirt,k=6){q([-80,-.03,-35],[-80,-.03,100],[80,-.03,100],[80,-.03,-35],col,k)}
-  const warped=['road-warning','road-wrath','road-collapse','road-rift','road-aftershock'].includes(name);
+  const warped=['road-warning','road-wrath','road-collapse','road-rift','road-aftershock'].includes(name)||name.startsWith('road-loop');
   const center=z=>warped?Math.sin(z*.19)*(.35+Math.min(1.1,Math.max(0,z)*.025)):0;
   function road(width=1.4,k=0){for(let z=-35;z<100;z+=1.5){
    const edge=(v,sign)=>center(v)+sign*(width+.055*Math.sin(v*1.9+sign)+.025*Math.cos(v*3.1));
@@ -36,10 +37,38 @@ export function init(ctx){
   }
   function rice(dry=false){for(let i=0;i<1500;i++){let z=-10+rand()*76,x=center(z)+(i%2?-1:1)*((name.startsWith('field')?.66:1.62)+rand()*15),h=(name.startsWith('field')?.63:.45)+rand()*.42;for(let a=0;a<3;a++){const dx=(rand()-.5)*.6,dz=(rand()-.5)*.6;t([x-.025,0,z],[x+.025,0,z],[x+dx,h,z+dz],dry?[.34,.27,.13]:grass,1)}}}
   function pole(x,z,tilt=0){
-   const a=x-.075,b=x+.075,top=x+tilt;for(let side of [-1,1])q([a,0,z+side*.075],[b,0,z+side*.075],[top+.075,6,z+side*.075],[top-.075,6,z+side*.075],stone,4);
-   for(let side of [-1,1])q([x+side*.075,0,z-.075],[x+side*.075,0,z+.075],[top+side*.075,6,z+.075],[top+side*.075,6,z-.075],stone,4);
-   box(top,5.8,z,1.2,.12,.12,wood);if(name==='real')box(x-.55,5.5,z,.3,.14,.26,[.96,.82,.51],8)}
+   const bend=y=>x+tilt*Math.pow(y/6,1.65),top=bend(6);
+   for(let j=0;j<8;j++){const y=j*.75,yy=y+.75,a=bend(y),b=bend(yy);
+    for(const side of [-1,1])q([a-.075,y,z+side*.075],[a+.075,y,z+side*.075],[b+.075,yy,z+side*.075],[b-.075,yy,z+side*.075],stone,4);
+    for(const side of [-1,1])q([a+side*.075,y,z-.075],[a+side*.075,y,z+.075],[b+side*.075,yy,z+.075],[b+side*.075,yy,z-.075],stone,4);
+   }
+   box(top,5.8,z,1.2,.12,.12,wood);if(name==='real')box(x-.55,5.5,z,.3,.14,.26,[.96,.82,.51],8);
+   return {x:top,z}
+  }
+  function wires(a,b){for(const side of [-.39,.39])for(let j=0;j<16;j++){const f=j/16,g=(j+1)/16,curve=t=>[a.x+(b.x-a.x)*t+side,5.84-(warped?1.05:.62)*4*t*(1-t),a.z+(b.z-a.z)*t],p=curve(f),r=curve(g);
+    q(p,r,[r[0],r[1]-.023,r[2]],[p[0],p[1]-.023,p[2]],[.055,.038,.036],8)
+   }}
   function hut(x,z,modern=false){let col=modern?[.56,.52,.48]:wood;box(x,0,z,3,2.1,3,col,4);t([x-1.75,2.1,z-1.75],[x+1.75,2.1,z-1.75],[x,3.2,z-1.75],wood);q([x-1.75,2.1,z-1.75],[x,3.2,z-1.75],[x,3.2,z+1.75],[x-1.75,2.1,z+1.75],[.15,.15,.14]);q([x,3.2,z-1.75],[x+1.75,2.1,z-1.75],[x+1.75,2.1,z+1.75],[x,3.2,z+1.75],[.15,.15,.14]);box(x,0,z-1.51,.65,1.5,.04,[.07,.06,.04]);if(modern)box(x-.86,1,z-1.54,.6,.57,.02,[.91,.72,.35],8)}
+  function minka(x,z,angle,scale=1){
+   const ca=Math.cos(angle),sa=Math.sin(angle),point=(a,b,c)=>[x+(a*ca+c*sa)*scale,b*scale,z+(c*ca-a*sa)*scale];
+   const face=(a,b,c,d,col,k=4)=>q(point(...a),point(...b),point(...c),point(...d),col,k);
+   function block(a,b,c,w,h,d,col,k=4){const l=a-w/2,r=a+w/2,f=c-d/2,g=c+d/2,y=b+h;
+    face([l,b,f],[r,b,f],[r,y,f],[l,y,f],col,k);face([r,b,f],[r,b,g],[r,y,g],[r,y,f],col,k);face([r,b,g],[l,b,g],[l,y,g],[r,y,g],col,k);face([l,b,g],[l,b,f],[l,y,f],[l,y,g],col,k);face([l,y,f],[r,y,f],[r,y,g],[l,y,g],col,k)}
+   const beam=[.125,.086,.057],plaster=[.30,.27,.21],tiles=[.115,.12,.115];
+   block(0,0,0,4.5,2.15,3.25,plaster);block(0,2.15,0,3.62,1.55,3.05,plaster);
+   for(const y of [.16,2.10,2.31,3.65])block(0,y,-1.66,4.52,.11,.11,beam);
+   for(const a of [-2.12,-.9,.9,2.12])block(a,0,-1.66,.12,2.14,.12,beam);
+   for(const a of [-1.72,-.66,0,.66,1.72])block(a,2.2,-1.56,.10,1.48,.12,beam);
+   block(0,.06,-1.68,.92,1.72,.07,[.055,.044,.036]);
+   for(const y of [.82,2.62])for(const a of [-1.09,1.09]){block(a,y,-1.69,.66,.54,.08,[.07,.065,.056]);for(let j=-1;j<=1;j++)block(a+j*.19,y,-1.745,.04,.54,.04,beam)}
+   for(let side of [-1,1]){
+    const e=2.22*side;
+    face([0,4.55,-1.92],[e,3.71,-1.92],[e,3.71,1.92],[0,4.55,1.92],tiles,4);
+    face([0,2.48,-1.91],[2.53*side,2.1,-1.91],[2.53*side,2.1,1.91],[0,2.48,1.91],tiles,4);
+    for(let j=0;j<8;j++){const zz=-1.9+j*.54;face([0,4.575,zz],[e,3.735,zz],[e,3.735,zz+.045],[0,4.575,zz+.045],[.145,.14,.13],4)}
+   }
+   for(const zz of [-1.62,1.62])t(point(-1.81,3.7,zz),point(1.81,3.7,zz),point(0,4.54,zz),beam,4);
+  }
   function jizo(x,z){box(x,0,z,.65,.19,.55,stone,4);tube(x,.19,z,.23,.75,stone,.17);orb(x,1.04,z,.2,.24,.19,stone,4);box(x,.51,z-.17,.25,.32,.09,[.29,.105,.085],4);orb(x-.12,.29,z-.1,.13,.045,.18,[.16,.23,.12],4)}
   function torii(z){const red=[.30,.115,.075];for(let x of [-1.55,1.55]){tube(x,0,z,.18,3.5,red);tube(x,0,z,.21,.35,stone)}box(0,2.8,z,3.9,.19,.23,red,4);box(0,3.5,z,4.5,.25,.35,red,4);box(0,3.74,z,4.7,.13,.42,wood,4);box(0,2.95,z,.35,.5,.15,red,4)}
   function forest(){for(let i=0;i<90;i++){let x=(i%2?-1:1)*(2.7+rand()*19),z=-8+rand()*67,r=.18+rand()*.36,h=5+rand()*10;tube(x,0,z,r,h,wood);orb(x,h,z,2.2,1.6,2.4,[.085,.14,.09])}}
@@ -62,7 +91,7 @@ export function init(ctx){
    else if(name.startsWith('village')){ground([.36,.29,.21],6);road(1.1,6);rice(true);
    for(let i=0;i<280;i++){const x=(i%2?-1:1)*(1.4+rand()*9),z=rand()*58;const col=[.12,.085,.05];t([x,.003,z],[x+.08,.004,z+.64],[x+.18,.003,z+.25],col,8)}for(let i=0;i<8;i++){hut((i%2?-1:1)*(4+rand()*3),8+i*5);actor((rand()-.5)*5,4+i*3,'villager',true)}}
    else if(name.startsWith('shrine')){ground();road(1.1,6);torii(7);hut(0,18);for(let i=0;i<30;i++)jizo((i%2?-1:1)*(1.85+rand()*2.5),3+i*.85);forest();if(name==='shrine-statue')jizo(0,3.5)}
-   else{ground(name.startsWith('field')?[.12,.19,.22]:grass,5);road(name.startsWith('field')?.48:1.4);rice();for(let z=8;z<80;z+=15)pole(center(z)+1.85,z,warped?Math.sin(z*.74)*(.4+Math.min(z*.03,1.1)):0);
+   else{ground(name.startsWith('field')?[.12,.19,.22]:grass,5);road(name.startsWith('field')?.48:1.4);rice();let prev=null;for(let z=8;z<80;z+=15){const p=pole(center(z)+1.85,z,warped?Math.sin(z*.74)*(.4+Math.min(z*.03,1.1)):0);if(prev)wires(prev,p);prev=p}
     if(name==='junction'){
       for(let i=0;i<3;i++){const x=i===0?12:i===1?-12:-7,z=i===2?23:8,w=i===1?.45:1.1;const a=[-w,.025,2],b=[w,.025,2],d=[x-w,.025,z],e=[x+w,.025,z];q(a,b,e,d,[.3,.28,.24],4)}
       hut(3.4,3.5);torii(17);
@@ -70,7 +99,16 @@ export function init(ctx){
     if(name==='scarecrows'||name==='junction'){for(let i=0;i<32;i++){const x=(name==='junction'?1:(i%2?-1:1))*(1.85+rand()*7),z=3+rand()*40;scarecrow(x,z,1.55+rand()*.38,(rand()-.5)*6.28)}}
     if(name==='mio-road'||name==='field-mio'||name==='field-grab')actor(.35,4,'mio');
     if(name==='field-grab'||name==='field-underwater'){for(let i=0;i<5;i++)tube(-.4+i*.15,0,2.6,.045,.34,[.28,.22,.16]);orb(-.15,.18,2.9,.17,.13,.15,[.36,.31,.25])}
-    if(name.startsWith('road-loop')){for(let i=0;i<(name==='road-loop-dense'?28:10);i++){const z=4+i*(name==='road-loop-dense'?2.3:5.5),x=(i%2?-1:1)*(3.5+(i%3)*1.2);hut(x,z);for(let j=0;j<(name==='road-loop-dense'?5:2);j++)scarecrow((j%2?-1:1)*(2.1+j*.9),z+j*.48,1.62,(j%2)*Math.PI)}}
+    if(name.startsWith('road-loop')||['road-wrath','road-collapse','road-rift','road-aftershock'].includes(name)){
+     const dense=name==='road-loop-dense',loop=name.startsWith('road-loop'),count=dense?23:loop?11:6;
+     const clusters=dense?[7,14,19,34,46,58]:[11,24,43];
+     for(let i=0;i<count;i++){
+      const z=clusters[i%clusters.length]+(rand()-.5)*(dense?12:9),side=rand()<.5?-1:1,
+      x=center(z)+side*(4.7+rand()*(dense?10:7));
+      minka(x,z,(rand()-.5)*(dense?2.8:1.8),.78+rand()*.48);
+      for(let j=0;j<(dense?4:2);j++){const zz=z+(rand()-.5)*13,xx=center(zz)+(rand()<.5?-1:1)*(1.75+rand()*6.2);scarecrow(xx,zz,1.48+rand()*.45,rand()*6.28)}
+     }
+    }
     if(name==='road-warning'||name==='road-wrath'||name==='road-collapse'||name==='road-aftershock'){for(let i=0;i<11;i++){const z=3+i*5,x=(i%2?-1:1)*(2.8+i*.12);tube(x,0,z,.08,2.5+i*.15,[.23,.19,.15]);box(x,2.1+i*.15,z,1.2,.12,.15,wood);if(i>3)box(x+.35,0,z+.3,.6,.07,.65,[.09,.065,.06])}}
     if(name==='road-rift'||name==='road-collapse'||name==='road-aftershock')fissure();if(name==='road-rift')actor(center(5)+.42,5,'mio')
     if(name==='road-lost'||name==='road-stranger')actor(.1,11,'villager');
@@ -81,12 +119,11 @@ export function init(ctx){
  }
  function draw(name,P,effect,tick=0){
   if(name==='black')return;const key=Number(sprites.ready('mio'))+''+Number(sprites.ready('scarecrow'));let m=cache.get(name);if(!m||m.key!==key){if(m)gl.deleteBuffer(m.buf);m=build(name);m.key=key;cache.set(name,m)}
-  const wrath=name==='road-warning'||name==='road-wrath'||name==='road-collapse'||name==='road-aftershock'||name.startsWith('road-loop');
+  const sky=endingSky(name);
   const room=name.startsWith('room')||name.startsWith('house'),day=name.startsWith('village'),forest=name.startsWith('forest')||name.startsWith('tree'),warp=effect==='rift'||effect==='quake';
   let yaw=P.yaw+(warp?Math.sin(tick*13)*(name==='road-collapse'?.085:.018):0),pitch=P.pitch+(warp?Math.cos(tick*17)*(name==='road-collapse'?.06:.013):0);
-  const crimson=name==='road-warning'?.14:name==='road-wrath'?.31:name==='road-collapse'?.43:name==='road-aftershock'?.24:name.startsWith('road-loop')?.19:0;
-  gl.clearColor(day?.32:crimson||.018,day?.26:crimson*.16||.030,day?.19:crimson*.19||.064,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-  if(!day&&(!room||name==='room-open'))R.drawSky({yaw,pitch,red:name==='real'?0:1,buf:m.buf});else{gl.useProgram(program);gl.bindBuffer(gl.ARRAY_BUFFER,m.buf);for(let [n,size,offset] of [['p',3,0],['n',3,12],['col',3,24],['uv',2,36],['kind',1,44]]){let loc=gl.getAttribLocation(program,n);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,size,gl.FLOAT,false,48,offset)}}
+  gl.clearColor(.018,.024,.042,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  if(!room||name==='room-open')R.drawSky({yaw,pitch,...sky,buf:m.buf});else{gl.useProgram(program);gl.uniform1f(U.skyAnger,0);gl.bindBuffer(gl.ARRAY_BUFFER,m.buf);for(let [n,size,offset] of [['p',3,0],['n',3,12],['col',3,24],['uv',2,36],['kind',1,44]]){let loc=gl.getAttribLocation(program,n);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,size,gl.FLOAT,false,48,offset)}}
   gl.uniform3f(U.eye,P.px,effect==='submerged'?.35:effect==='kneel'?.85:1.65,P.pz);gl.uniform1f(U.yaw,yaw);gl.uniform1f(U.pitch,pitch);gl.uniform1f(U.aspect,c.width/c.height);gl.uniform3f(U.forward,Math.sin(yaw),Math.sin(pitch),Math.cos(yaw));gl.uniform1f(U.lamp,forest?0:room||day?1:P.lamp?1:0);gl.uniform1f(U.red,0);gl.drawArrays(gl.TRIANGLES,0,m.count);
   const companion=['road-companion','road-warning','road-wrath','road-collapse','field-companion'].includes(name)&&sprites.ready('mio')?[{x:name==='field-companion'?.05:.36,z:P.pz+2.8,type:'mio',h:1.59,heading:0,y:Math.sin(tick*7)*.018}]:[];
   sprites.draw(m.actors.concat(companion),P,{yaw,pitch,eyeY:effect==='submerged'?.35:effect==='kneel'?.85:1.65,day});

@@ -52,7 +52,7 @@ body.developer-mode #pause{z-index:39}
 #endingFX[data-effect="rift"]{background:radial-gradient(ellipse at 50% 48%,transparent 45%,#15070b55 78%,#0009 100%);animation:ending-shiver .5s infinite alternate}
 #endingFX[data-effect="submerged"]{background:linear-gradient(#193c4c22,#0a212add 65%,#010608);backdrop-filter:blur(2px)}
 #endingFX[data-effect="quake"]{background:#2c151744;animation:ending-shiver .18s infinite alternate}
-#endingFX[data-effect="dawn"]{background:linear-gradient(#b18b6330,transparent 80%)}
+#endingFX[data-effect="dawn"]{background:linear-gradient(transparent 42%,#8e34221c 70%,transparent 100%)}
 #endingFX[data-effect="eyes"]{background:linear-gradient(#24080ab3 0%,#17070c66 40%,transparent 64%)}
 .ending-eye{position:absolute;aspect-ratio:2.55;max-width:210px;border-radius:78% 35% 78% 35% / 80% 43% 80% 43%;overflow:hidden;background:radial-gradient(circle at 50% 50%,#070405 0 14%,#24120e 15% 25%,#493025 26% 32%,#7a5b4d 33% 34%,#8b7973 35% 48%,#4b3432 70%,#180b0d 100%);box-shadow:inset 0 5px 11px #14090ed9,inset 0 -3px 7px #160a0dd9,0 0 14px #17070ac7;animation:ending-eyes 5.5s ease-in-out infinite;opacity:.82}
 @keyframes ending-eyes{0%,31%,39%,72%,82%,100%{clip-path:inset(0 0 0 0 round 45%);opacity:.82}35%,77%{clip-path:inset(48% 0 48% 0 round 45%);opacity:.35}}

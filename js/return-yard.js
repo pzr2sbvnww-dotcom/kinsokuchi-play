@@ -83,7 +83,7 @@ export function buildYard({quad,tri,box,actors=null}){
   if(actors){actors.push({x,z,h:h+.15,type:'scarecrow',heading:i*1.7});continue}
   box(x-.115,0,z,.15,h*.44,.17,color,4);box(x+.115,0,z,.15,h*.44,.17,color,4);
   box(x,h*.41,z,.46,h*.45,.23,color,4);box(x,h*.67,z,1.12,.12,.18,color,4);
-  box(x,h*.84,z,.29,.32,.26,straw,4);
+  box(x,h*.84,z,.29,.32,.26,straw,4);box(x,h*1.06,z,.53,.045,.49,straw,4);box(x,h*1.09,z,.27,.13,.24,straw,4);
 
  }
  // Weathered torii oriented perpendicular to its diagonal approach.
