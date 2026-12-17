@@ -1,0 +1,71 @@
+name: Publish uploaded game ZIP to Pages
+on:
+  issue_comment:
+    types: [created]
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || (github.event.issue.number == 1 && github.event.comment.user.login == 'pzr2sbvnww-dotcom')
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Check out public repository
+        uses: actions/checkout@v4
+      - name: Find ZIP uploaded in issue comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          COMMENT_BODY: ${{ github.event.comment.body }}
+        run: |
+          python3 - <<'PY'
+          import os,re,json,urllib.request
+          body=os.environ.get('COMMENT_BODY','')
+          if os.environ['EVENT']=='workflow_dispatch':
+              req=urllib.request.Request('https://api.github.com/repos/'+os.environ['REPO']+'/issues/1/comments?per_page=100',headers={'Authorization':'Bearer '+os.environ['GH_TOKEN'],'Accept':'application/vnd.github+json'})
+              comments=json.load(urllib.request.urlopen(req))
+              body='\n'.join(c['body'] for c in comments if c['user']['login']=='pzr2sbvnww-dotcom')
+          matches=re.findall(r'https://github\.com/user-attachments/files/\d+/[^\s)]+\.zip',body,re.I)
+          if not matches: raise SystemExit('No GitHub ZIP attachment found in issue #1 comments')
+          with open(os.environ['GITHUB_ENV'],'a') as f:f.write('ZIP_URL='+matches[-1]+'\n')
+          PY
+      - name: Download and unpack game
+        run: |
+          mkdir -p _site
+          curl -fL --retry 3 "$ZIP_URL" -o /tmp/game.zip
+          unzip -q /tmp/game.zip -d /tmp/game
+          python3 - <<'PY'
+          import os,shutil
+          root='/tmp/game'
+          while not os.path.isfile(os.path.join(root,'index.html')):
+              entries=[x for x in os.listdir(root) if x!='__MACOSX']
+              if len(entries)!=1 or not os.path.isdir(os.path.join(root,entries[0])):
+                  raise SystemExit('ZIP must contain index.html at root or in one enclosing folder')
+              root=os.path.join(root,entries[0])
+          for name in os.listdir(root):
+              if name.startswith('.') or name=='__MACOSX':continue
+              src=os.path.join(root,name);dst=os.path.join('_site',name)
+              if os.path.isdir(src):shutil.copytree(src,dst)
+              else:shutil.copy2(src,dst)
+          print('Prepared',len(os.listdir('_site')),'top-level entries')
+          PY
+          test -s _site/index.html
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - name: Deploy to Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
