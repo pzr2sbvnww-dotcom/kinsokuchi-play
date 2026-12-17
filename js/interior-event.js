@@ -8,7 +8,8 @@ import {createHidingView,PEEK_START,PEEK_END,HIDE_EXIT} from './hiding-view.js?v
 import {EXIT_SECONDS,BOARD_PULL_START,BOARD_PULL_END,boardGap,exitLook} from './interior-timing.js?v=20261217-yard13';
 export const dependencies=['dialogue','farmhouse-interior','story','dom','player-state','audio-system','wanderer'];
 export function init(ctx){
- let phase='idle',index=0,floor=1,clock=0,enemy={x:0,z:0},seen=false;
+ let phase='idle',index=0,floor=1,clock=0,enemy={x:0,z:0},seen=false,escapeHintRemaining=0;
+ const ESCAPE_HINT_SECONDS=4.5;
  const inspected=new Set();
  let music=0,stepAt=0;
  const audio=ctx['audio-system'],W=ctx.wanderer;
@@ -45,7 +46,7 @@ export function init(ctx){
  const diaryReader=createDiaryReader();
  const dist=(x,z)=>Math.hypot(P.px-x,P.pz-z);
  function say(s){ctx.dialogue.show(s,{duration:3})}
- function hint(s){note.textContent=s}
+ function hint(s,seconds=0){note.textContent=s;escapeHintRemaining=seconds;note.style.zIndex=seconds>0?'41':'34'}
  function setAction(label,fn){action.textContent=label;action.style.display='block';action.onclick=fn}
  function clearAction(){action.style.display='none';action.onclick=null}
  function next(){if(phase!=='talk')return;
@@ -53,7 +54,7 @@ export function init(ctx){
   const [name,text]=INTERIOR_LINES[index++];ctx.dialogue.show(text,{name,onAdvance:next});
  }
  function enter(){closeArchiveMenu();exitPose=null;clearBoard();damage=0;clearHide();music=0;audio?.ksInteriorMusic?.(null);diaryReader.close();inspected.clear();archiveItems.clear();archivePage=0;closetOpen=false;returnPose=null;phase='talk';floor=1;clock=0;index=0;seen=false;clearAction();hint('');next()}
- function reset(){closeArchiveMenu();exitPose=null;clearBoard();damage=0;clearHide();music=0;audio?.ksInteriorMusic?.(null);diaryReader.close();inspected.clear();archiveItems.clear();archivePage=0;closetOpen=false;returnPose=null;ctx.story.setDialogueLock(false);phase='idle';floor=1;clock=0;clearAction();hint('');ctx.dialogue.clear()}
+ function reset({keepEscapeHint=false}={}){closeArchiveMenu();exitPose=null;clearBoard();damage=0;clearHide();music=0;audio?.ksInteriorMusic?.(null);diaryReader.close();inspected.clear();archiveItems.clear();archivePage=0;closetOpen=false;returnPose=null;ctx.story.setDialogueLock(false);phase='idle';floor=1;clock=0;clearAction();if(!keepEscapeHint||escapeHintRemaining<=0)hint('');ctx.dialogue.clear()}
  function teleport(up){floor=up?2:1;P.px=up?STAIRS_2.x:STAIRS_1.x;P.pz=up?STAIRS_2.z:STAIRS_1.z;P.yaw=up?Math.PI*.5:Math.PI;P.pitch=0;clearAction()}
  function beginIntrusion(){phase='intrusion';clock=0;stepAt=2;musicLevel(0);audio?.ksMetal?.();hint('……玄関が開く音がした。');ctx.dialogue.show('……？',{name:'主人公',duration:2})}
  function readArchive(i){phase='archive-read';clearAction();ctx.story.setDialogueLock(true);archivePage=0;function finish(){archiveItems.add(i);ctx.dialogue.clear();const reflections=['……あの男も、最初は普通の人間だったのか。','農道の先に、元の世界が見えた……？','電波が繋がる場所……。ここなら、もしかしたら。','……ここに留まっても、助からない。'];if(i<4){ctx.dialogue.show(reflections[i],{name:'主人公',onAdvance:resume});return}resume();function resume(){ctx.dialogue.clear();ctx.story.setDialogueLock(false);phase='explore';if(archiveItems.size===5)beginIntrusion();else showArchiveMenu()}}if(i!==4){ctx.dialogue.clear();diaryReader.open(i,DIARIES[i][0]+'の日記',DIARIES[i][1],finish);return}const pages=WALLET;function advance(){if(archivePage===pages.length){finish();return}const [name,t]=pages[archivePage++];ctx.dialogue.show(t,{name,onAdvance:advance})}advance()}
@@ -66,6 +67,7 @@ export function init(ctx){
  function practiceCloset(){returnPose=rememberPose();phase='practice-closet';closetCamera();ctx.story.setDialogueLock(true);hideView(false);clearAction();hint('（クローゼットの中に身を隠した。）')}
  function leavePractice(){Object.assign(P,returnPose);returnPose=null;clearHide();clearBoard();phase='explore';closetOpen=false;ctx.story.setDialogueLock(false);clearAction();hint('')}
  function update(dt){
+  if(escapeHintRemaining>0){escapeHintRemaining-=dt;if(escapeHintRemaining<=1e-8)hint('')}
   diaryReader.update(dt);
   if(phase==='idle'||phase==='talk'||phase==='inspect'||phase==='archive-read'||phase==='archive-choice'){clearAction();return}
   clock+=dt;
@@ -122,7 +124,7 @@ export function init(ctx){
    if(n>.001&&v>0)enemy=moveInterior(enemy.x,enemy.z,dx/n*v,dz/n*v);
    W.ex=enemy.x;W.ez=enemy.z;W.mode=2;W.phase+=exitEnemySpeed*5*dt;
    if(clock>=stepAt){audio?.ksPlay?.(7);stepAt=clock+.25}
-   if(clock>=EXIT_SECONDS-1e-8){phase='complete';clearBoard();clearAction();musicLevel(0);ctx.story.setDialogueLock(false);hint('古民家から脱出した。');say('うわぁぁああ！！！')}
+   if(clock>=EXIT_SECONDS-1e-8){phase='complete';clearBoard();clearAction();musicLevel(0);ctx.story.setDialogueLock(false);hint('古民家から脱出した。',ESCAPE_HINT_SECONDS);say('うわぁぁああ！！！')}
    return;
   }
  }
