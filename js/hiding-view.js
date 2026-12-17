@@ -1,6 +1,7 @@
 // Independent, screen-space hiding interiors. No gameplay state or media downloads.
 // The wood is generated once, from a deterministic longitudinal grain pattern.
 export const PEEK_START=3, PEEK_SECONDS=10, PEEK_END=PEEK_START+PEEK_SECONDS, HIDE_EXIT=PEEK_END+6;
+export const PEEK_TURN_START=PEEK_END-2;
 const mix=(a,b,t)=>a+(b-a)*t;
 const fract=n=>n-Math.floor(n);
 function hash(x,y){return fract(Math.sin(x*127.1+y*311.7+27.19)*43758.5453123)}
@@ -56,7 +57,7 @@ export function createHidingView(){
  function showCloset(open){closet.style.display='block';closet.className='hiding-interior hide-closet'+(open?' is-peeking':'');sync()}
  function hideCloset(){closet.style.display='none';closet.className='hiding-interior hide-closet';sync()}
  function showBedroom(){board.style.display='block';sync()}
- function moveBoard(gap,rattle=0){door.style.transform='translateX('+gap.toFixed(3)+'%) translateY('+rattle.toFixed(2)+'px)';board.style.setProperty?.('--board-gap',gap.toFixed(3)+'%')}
+ function moveBoard(gap,rattle=0){door.style.transform='translateX('+gap.toFixed(3)+'%) translate('+(-rattle*.6).toFixed(2)+'px,'+rattle.toFixed(2)+'px)';board.style.setProperty?.('--board-gap',gap.toFixed(3)+'%')}
  function hideBedroom(){moveBoard(0);door.style.transform='';board.style.display='none';sync()}
  return {closet,board,door,crack,eye,showCloset,hideCloset,showBedroom,hideBedroom,moveBoard};
 }

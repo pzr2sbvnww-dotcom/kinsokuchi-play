@@ -1,4 +1,4 @@
-import {ARCHIVE_DESK,ARCHIVE_ITEMS} from './interior-layout.js?v=20261217-yard13';
+import {ARCHIVE_DESK,ARCHIVE_ITEMS,BEDROOM_CUPBOARD,UPSTAIRS_CLOSET} from './interior-layout.js?v=20261217-yard13';
 import {C,M} from './interior-architecture.js?v=20261217-yard13';
 // Furniture is modeled as lightweight solid components, not textured billboards.
 // Quarter-turn local frames keep joinery and fronts oriented toward each room.
@@ -155,7 +155,7 @@ export function buildFurnishings({cub,quad,tri}){
    B(x-s*w*.16,1.11,-d/2-.09,.065,.095,.012,bronze,M.metal);
   }
  }
- closet(frame(3.65,8.17),1.82,.24,2.58);
+ closet(frame(BEDROOM_CUPBOARD.x,BEDROOM_CUPBOARD.z),BEDROOM_CUPBOARD.width,BEDROOM_CUPBOARD.depth,2.58);
  {
   const F=frame(3.28,6.58);
   F.B(0,.085,0,1.53,.064,1.01,[.32,.30,.225],M.cloth);
@@ -207,7 +207,7 @@ export function buildFurnishings({cub,quad,tri}){
  }
  for(const z of [1.05,3.23])bookshelf(frame(15.83,z,-1),1.72);
  bookshelf(frame(24.16,1.40,1),2.18);bookshelf(frame(24.16,4.13,1),1.60);
- closet(frame(23.40,7.49),2.15,1.38,2.65);
+ closet(frame(UPSTAIRS_CLOSET.x,UPSTAIRS_CLOSET.z),UPSTAIRS_CLOSET.width,UPSTAIRS_CLOSET.depth,2.65);
  // Unlit ceiling fixtures and pull-cords, small cues of past ordinary use.
  for(const [x,z] of [[0,1.55],[0,4.42],[-2.85,4.42],[2.85,4.43],[20.0,3.0]]){
   const F=frame(x,z);F.B(0,2.67,0,.033,.26,.033,black,M.metal);

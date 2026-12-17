@@ -12,6 +12,11 @@ export function chaseSpeed(seconds){return CHASE.startSpeed+(CHASE.speed-CHASE.s
 // Upstairs x coordinates are offset by 20 from the ground-floor plan.
 // The stairwell is a real rectangular opening in the upper floor, not a prop.
 export const REAR_WALL=9.55,REAR_LIMIT=9.10;
+const rearInside=REAR_WALL-.09;
+function wallCloset(x,width,depth,cameraX){const z=rearInside-depth/2,front=rearInside-depth;return Object.freeze({x,z,width,depth,standZ:front-.62,cameraX,cameraZ:front-.22})}
+export const BEDROOM_CUPBOARD=wallCloset(3.65,1.82,.74,groundX(3.65));
+export const UPSTAIRS_CLOSET=wallCloset(23.40,2.15,1.38,22.7);
+export const CLOSET_WANDERER=Object.freeze({x:UPSTAIRS_CLOSET.cameraX,z:UPSTAIRS_CLOSET.cameraZ-.8});
 export const STAIR=Object.freeze({x0:15.72,x1:18.70,z0:6.12,z1:7.22,depth:3.05,steps:14});
 export const STAIRS_1=Object.freeze({x:groundX(-2.8),z:8.15});
 export const STAIRS_2=Object.freeze({x:19.05,z:6.67});
@@ -29,7 +34,7 @@ const first=[
  [-3.53,5.57,1.38,.34], // tea cabinet
  [4.18,4.42,.73,2.54], // continuous kitchen cabinetry
  [4.13,1.05,.81,1.52], // bath
- [3.65,8.17,1.82,.24], // bedroom cupboard
+ [BEDROOM_CUPBOARD.x,BEDROOM_CUPBOARD.z,BEDROOM_CUPBOARD.width,BEDROOM_CUPBOARD.depth], // built-in bedroom cupboard
  [((STAIR.x0+STAIR.x1)/2)-20,(STAIR.z0+STAIR.z1)/2,STAIR.x1-STAIR.x0,STAIR.z1-STAIR.z0],
 ];
 export const INTERIOR_OBSTACLES_1=Object.freeze(first.map(([x,z,w,d])=>Object.freeze([groundX(x),z,w*GROUND_SCALE,d])));
@@ -37,5 +42,5 @@ export const INTERIOR_OBSTACLES_2=Object.freeze([
  [(STAIR.x0+STAIR.x1)/2,(STAIR.z0+STAIR.z1)/2,STAIR.x1-STAIR.x0,STAIR.z1-STAIR.z0],
  [ARCHIVE_DESK.x,ARCHIVE_DESK.z,ARCHIVE_DESK.width,ARCHIVE_DESK.depth],
  [15.83,1.05,.61,1.72],[15.83,3.23,.61,1.72],[24.16,1.40,.62,2.18],[24.16,4.13,.62,1.6],
- [23.40,7.49,2.15,1.38],
+ [UPSTAIRS_CLOSET.x,UPSTAIRS_CLOSET.z,UPSTAIRS_CLOSET.width,UPSTAIRS_CLOSET.depth],
 ].map(Object.freeze));

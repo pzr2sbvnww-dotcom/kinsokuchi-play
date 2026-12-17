@@ -144,3 +144,6 @@ body.return-distortion #sub.dialogueBox,body.return-blackout #sub.dialogueBox{z-
 body:has(#endingUI[data-scene="yard"][data-step="junction"][style*="display: flex"]) #lamp,body:has(#endingUI[data-scene="yard"][data-step="junction"][style*="display: flex"]) #run{visibility:hidden;pointer-events:none}
 body:has(#endingUI[data-scene="yard"]) #endingUI{overscroll-behavior:contain}
 
+
+/* The GPS thought belongs to the game log above the map, not to the fictional phone UI. */
+#event.phoneMode #panel.phone:has(.mapScreen){height:min(650px,88dvh,calc(100dvh - 94px))}
