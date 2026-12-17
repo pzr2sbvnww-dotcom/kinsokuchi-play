@@ -26,7 +26,7 @@ export function init(ctx){
  ];
  const P=ctx['player-state'],G=ctx['farmhouse-interior'];
  const action=document.createElement('button');action.id='houseAction';action.type='button';
- Object.assign(action.style,{position:'fixed',right:'17px',bottom:'135px',zIndex:'35',display:'none',padding:'13px 18px',borderRadius:'9px',background:'#27231f',color:'#fff',border:'1px solid #b7a18b',fontSize:'15px',touchAction:'none',userSelect:'none'});
+ Object.assign(action.style,{position:'fixed',right:'17px',bottom:'160px',zIndex:'35',display:'none',padding:'13px 18px',borderRadius:'9px',background:'#27231f',color:'#fff',border:'1px solid #b7a18b',fontSize:'15px',touchAction:'none',userSelect:'none'});
  document.body.appendChild(action);
  const note=document.createElement('div');note.id='houseHint';
  Object.assign(note.style,{position:'fixed',top:'20%',left:'12%',width:'76%',zIndex:'34',textAlign:'center',color:'#f0e7da',textShadow:'0 2px 5px #000',fontSize:'17px',pointerEvents:'none'});
