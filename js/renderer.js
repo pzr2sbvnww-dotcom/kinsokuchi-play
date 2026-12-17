@@ -92,8 +92,8 @@ void main(){
  if(anger>0.){
   vec2 p=r.xz*vec2(4.5,5.2)+vec2(h*8.,h*3.2);
   float n=skyNoise(p)*.55+skyNoise(p*2.65+13.7)*.30+skyNoise(p*6.3-8.2)*.15;
-  float cloud=smoothstep(.31,.71,n+.07*sin(h*19.+r.x*3.));
-  vec3 dark=vec3(.019,.005,.011)*(1.-anger*.35),scarlet=vec3(.20+anger*.115,.024-anger*.012,.033-anger*.013);
+  float cloud=smoothstep(.31,.71,n+.07*sin(h*19.+r.x*3.)-.09*anger);
+  vec3 dark=vec3(.019,.005,.011)*(1.-anger*.35),scarlet=vec3(.08+anger*.30,.029-anger*.018,.039-anger*.020);
   vec3 blood=mix(dark,scarlet,cloud)*(1.-.26*smoothstep(.05,.85,h));
   blood+=vec3(.24,.052,.032)*dawn*exp(-h*13.)*(.46+.4*n);
   color=mix(color,blood,min(1.,anger*1.48));
@@ -106,7 +106,7 @@ void main(){
 }`;
 const skyProgram=gl.createProgram();gl.attachShader(skyProgram,shader(gl.VERTEX_SHADER,skyVS));gl.attachShader(skyProgram,shader(gl.FRAGMENT_SHADER,skyFS));gl.linkProgram(skyProgram);if(!gl.getProgramParameter(skyProgram,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(skyProgram));const skyBuf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,skyBuf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);const skyA=gl.getAttribLocation(skyProgram,'a'),skyU={};for(let n of ['yaw','pitch','aspect','red','anger','dawn'])skyU[n]=gl.getUniformLocation(skyProgram,n);
 const skyAngerLocation=gl.getUniformLocation(program,'skyAnger');
-function drawSky({yaw,pitch,red,buf,anger=red?.38:0,dawn=0}){gl.disable(gl.DEPTH_TEST);gl.useProgram(skyProgram);gl.bindBuffer(gl.ARRAY_BUFFER,skyBuf);gl.enableVertexAttribArray(skyA);gl.vertexAttribPointer(skyA,2,gl.FLOAT,false,8,0);gl.uniform1f(skyU.yaw,yaw);gl.uniform1f(skyU.pitch,pitch);gl.uniform1f(skyU.aspect,c.width/c.height);gl.uniform1f(skyU.red,red);gl.uniform1f(skyU.anger,anger);gl.uniform1f(skyU.dawn,dawn);gl.drawArrays(gl.TRIANGLES,0,3);gl.useProgram(program);gl.bindBuffer(gl.ARRAY_BUFFER,buf);for(let [name,size,offset] of [['p',3,0],['n',3,3],['col',3,6],['uv',2,9],['kind',1,11]]){let loc=gl.getAttribLocation(program,name);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,size,gl.FLOAT,false,48,offset*4)}gl.enable(gl.DEPTH_TEST);}
+function drawSky({yaw,pitch,red,buf,anger=red?.38:0,dawn=0}){gl.disable(gl.DEPTH_TEST);gl.useProgram(skyProgram);gl.bindBuffer(gl.ARRAY_BUFFER,skyBuf);gl.enableVertexAttribArray(skyA);gl.vertexAttribPointer(skyA,2,gl.FLOAT,false,8,0);gl.uniform1f(skyU.yaw,yaw);gl.uniform1f(skyU.pitch,pitch);gl.uniform1f(skyU.aspect,c.width/c.height);gl.uniform1f(skyU.red,red);gl.uniform1f(skyU.anger,anger);gl.uniform1f(skyU.dawn,dawn);gl.drawArrays(gl.TRIANGLES,0,3);gl.useProgram(program);gl.uniform1f(skyAngerLocation,anger);gl.bindBuffer(gl.ARRAY_BUFFER,buf);for(let [name,size,offset] of [['p',3,0],['n',3,3],['col',3,6],['uv',2,9],['kind',1,11]]){let loc=gl.getAttribLocation(program,name);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,size,gl.FLOAT,false,48,offset*4)}gl.enable(gl.DEPTH_TEST);}
 let arr=[],seed=54321;function rnd(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}function vert(p,n,col,uv,k){arr.push(...p,...n,...col,...uv,k)}function tri(a,b,c,col,k=2,uv=[[0,0],[1,0],[.5,1]]){let u=b.map((v,i)=>v-a[i]),v=c.map((v,i)=>v-a[i]),n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],len=Math.hypot(...n)||1;n=n.map(x=>x/len);[a,b,c].forEach((p,i)=>vert(p,n,col,uv[i],k))}function quad(a,b,c,d,col,k=2){tri(a,b,c,col,k,[[0,0],[1,0],[1,1]]);tri(a,c,d,col,k,[[0,0],[1,1],[0,1]])}
 return Object.freeze({
     get arr(){return arr;},
