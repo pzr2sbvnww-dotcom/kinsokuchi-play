@@ -65,7 +65,21 @@ jobs:
                 assert.equal(await text('#dialogText'),'…………。');
                 for(let i=0;i<6;i++)await click('#dialogNext');
                 assert.equal(await $('#endingUI').getAttribute('data-scene'),'yard');assert.equal(await $('#endingOptions button').count(),5);
+                const layout=await page.evaluate(()=>{const panel=document.querySelector('#endingUI').getBoundingClientRect(),buttons=[...document.querySelectorAll('#endingOptions button')].map(b=>b.getBoundingClientRect());return {top:panel.top,bottom:panel.bottom,height:innerHeight,buttonsInside:buttons.every(b=>b.top>=panel.top&&b.bottom<=panel.bottom)}});
+                assert.ok(layout.top>layout.height*.52&&layout.bottom<=layout.height&&layout.buttonsInside,'all choices stay visible below the playable view');
+                console.log('PASS compact mobile choice sheet');
+
                 console.log('PASS yard branch dialogue and selection');await page.screenshot({path:'yard.jpg',type:'jpeg',quality:85,timeout:15000}).catch(e=>console.log('Optional scene capture unavailable: '+e.message));
+                const cdp=await context.newCDPSession(page);
+                const readYaw=()=>page.evaluate(()=>{const gl=document.getElementById('c').getContext('webgl'),p=gl.getParameter(gl.CURRENT_PROGRAM);return gl.getUniform(p,gl.getUniformLocation(p,'yaw'))});
+                const drag=async(a,b)=>{await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:a,y:140,id:1}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:b,y:140,id:1}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await frames(2)};
+                const yaw=await readYaw();for(let i=0;i<3;i++)await drag(180,305);
+                assert.ok(await readYaw()>yaw+.5,'touch drag rotates the real scene while choice stays open');
+                await page.screenshot({path:'yard-right.jpg',type:'jpeg',quality:85,timeout:15000}).catch(e=>console.log(e.message));
+                for(let i=0;i<5;i++)await drag(305,180);
+                assert.ok(await readYaw()<yaw-.5,'touch can pan to the left');
+                await page.screenshot({path:'yard-left.jpg',type:'jpeg',quality:85,timeout:15000}).catch(e=>console.log(e.message));
+                console.log('PASS mobile touch view rotation at junction');
                 console.log('PASS live 25-second walk, 7.45-second warp, farmhouse wall, right side and physical rear junction');
               }
               if(test==='endings'){
