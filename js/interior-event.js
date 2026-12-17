@@ -18,7 +18,7 @@ export function init(ctx){
  function musicLevel(v){music=v;audio?.ksInteriorMusic?.(v)}
  let archivePage=0,archiveItems=new Set();
  let exitPose=null,exitPointer=null,exitStartYaw=0,exitStartPitch=0,exitStartX=0,exitStartZ=0,exitEnemySpeed=0;
- let held=false,unheld=0,damage=0,impact=0,patrol=null,exitPath=[],boardPath=[];
+ let held=false,unheld=0,damage=0,impact=0,patrol=null,exitPath=[],boardPath=[],alertPath=[],alertTime=0,alertReplan=0,heading={x:0,z:-1};
  let closetOpen=false,returnPose=null,peeking=false,hidePose=null;
  const objects=[
  ['clock',...INSPECT_POINTS.clock,'時計','（時計だ。針は止まっている。）'],
@@ -57,7 +57,8 @@ export function init(ctx){
   const [name,text]=INTERIOR_LINES[index++];ctx.dialogue.show(text,{name,onAdvance:next});
  }
  function enter(){closeArchiveMenu();exitPose=null;clearBoard();damage=0;clearHide();music=0;audio?.ksInteriorMusic?.(null);diaryReader.close();inspected.clear();archiveItems.clear();archivePage=0;closetOpen=false;returnPose=null;phase='talk';floor=1;clock=0;index=0;seen=false;clearAction();hint('');next()}
- function reset({keepEscapeHint=false,preserveDialogue=false}={}){closeArchiveMenu();exitPose=null;clearBoard();damage=0;clearHide();music=0;audio?.ksInteriorMusic?.(null);diaryReader.close();inspected.clear();archiveItems.clear();archivePage=0;closetOpen=false;returnPose=null;ctx.story.setDialogueLock(false);phase='idle';floor=1;clock=0;patrol=null;exitPath=[];boardPath=[];clearAction();if(!keepEscapeHint||escapeHintRemaining<=0)hint('');if(!preserveDialogue)ctx.dialogue.clear()}
+ function trackEnemy(next){const dx=next.x-enemy.x,dz=next.z-enemy.z;if(Math.hypot(dx,dz)>1e-6)heading={x:dx,z:dz};enemy=next}
+ function reset({keepEscapeHint=false,preserveDialogue=false}={}){closeArchiveMenu();exitPose=null;clearBoard();damage=0;clearHide();music=0;audio?.ksInteriorMusic?.(null);diaryReader.close();inspected.clear();archiveItems.clear();archivePage=0;closetOpen=false;returnPose=null;ctx.story.setDialogueLock(false);phase='idle';floor=1;clock=0;patrol=null;exitPath=[];boardPath=[];alertPath=[];alertTime=0;alertReplan=0;heading={x:0,z:-1};clearAction();if(!keepEscapeHint||escapeHintRemaining<=0)hint('');if(!preserveDialogue)ctx.dialogue.clear()}
  function teleport(up){floor=up?2:1;P.px=up?STAIRS_2.x:STAIRS_1.x;P.pz=up?STAIRS_2.z:STAIRS_1.z;P.yaw=up?Math.PI*.5:Math.PI;P.pitch=0;clearAction()}
  function beginIntrusion(){phase='intrusion';clock=0;stepAt=2;musicLevel(0);audio?.ksMetal?.();hint('……玄関が開く音がした。');ctx.dialogue.show('……？',{name:'主人公',duration:2})}
  function readArchive(i){phase='archive-read';clearAction();ctx.story.setDialogueLock(true);archivePage=0;function finish(){archiveItems.add(i);ctx.dialogue.clear();const reflections=['あの男も同じことを言っていた…もしかして。','農道の先に、元の世界が見えた……？','電波が繋がる場所……。ここなら、もしかしたら。','……ここに留まっても、助からない。'];if(i<4){const reflect=()=>ctx.dialogue.show(reflections[i],{name:'主人公',onAdvance:resume});if(i===0)ctx.dialogue.show('寂しい…。',{name:'主人公',onAdvance:reflect});else reflect();return}resume();function resume(){ctx.dialogue.clear();ctx.story.setDialogueLock(false);phase='explore';if(archiveItems.size===5)beginIntrusion();else showArchiveMenu()}}if(i!==4){ctx.dialogue.clear();diaryReader.open(i,DIARIES[i][0]+'の日記',DIARIES[i][1],finish);return}const pages=WALLET;function advance(){if(archivePage===pages.length){finish();return}const [name,t]=pages[archivePage++];ctx.dialogue.show(t,{name,onAdvance:advance})}advance()}
@@ -74,7 +75,7 @@ export function init(ctx){
   diaryReader.update(dt);
   if(phase==='idle'||phase==='talk'||phase==='inspect'||phase==='archive-read'||phase==='archive-choice'){clearAction();return}
   clock+=dt;
-  if(phase==='intrusion'||phase==='upstairs-hide'){musicLevel(Math.min(.8,music+dt*.045));if(clock>=stepAt){audio?.ksPlay?.(7);stepAt=clock+.75}}else if(phase==='hidden-upstairs'){musicLevel(Math.max(.035,music-dt*.9))}else if(phase==='return-downstairs'||phase==='caught'||phase==='complete'){musicLevel(0)}else if(phase==='first-floor-chase'){musicLevel(Math.min(.8,music+dt*.6))}else if(phase==='hidden-bedroom'){musicLevel(Math.min(.72,music+dt*.35))}else if(phase==='escape'){musicLevel(Math.max(0,music-dt*.6))}
+  if(phase==='intrusion'||phase==='upstairs-hide'){musicLevel(Math.min(.8,music+dt*.045));if(clock>=stepAt){audio?.ksPlay?.(7);stepAt=clock+.75}}else if(phase==='hidden-upstairs'){musicLevel(Math.max(.035,music-dt*.9))}else if(phase==='return-downstairs'||phase==='caught'||phase==='complete'){musicLevel(0)}else if(phase==='first-floor-chase'){musicLevel(Math.min(.8,music+dt*.6))}else if(phase==='hidden-bedroom'){musicLevel(Math.min(.72,music+dt*.35))}else if(phase==='escape'){musicLevel(alertTime>0?Math.min(.8,music+dt*1.2):Math.max(0,music-dt*.6))}
   if(phase==='practice-hide'||phase==='practice-closet'){setAction('外に出る',leavePractice);return}
   if(phase==='explore'){if(floor===1&&dist(groundX(BEDROOM_CUPBOARD.x),BEDROOM_CUPBOARD.standZ)<1.5){setAction(closetOpen?'中に入る':'板戸を調べる',closetOpen?practiceHide:openCloset)}else if(floor===1&&dist(STAIRS_1.x,STAIRS_1.z)<1.5)setAction('2階へ上る',()=>{teleport(true);hint('2階は宗明の調査部屋になっている。')});else if(floor===2){const nearArchive=archivePositions.some(p=>dist(p[0],p[1])<2.1);if(nearArchive&&archiveItems.size<5)setAction('残された記録を調べる',showArchiveMenu);else if(dist(UPSTAIRS_CLOSET.x,UPSTAIRS_CLOSET.standZ)<2.0)setAction('クローゼットに入る',practiceCloset);else if(dist(STAIRS_2.x,STAIRS_2.z)<1.65)setAction('1階へ下りる',()=>teleport(false));else clearAction()}else if(floor===1){const item=objects.find(o=>!inspected.has(o[0])&&dist(o[1],o[2])<1.35);if(item)setAction(item[3]+'を調べる',()=>{inspected.add(item[0]);inspect(item[4])});else clearAction()}else clearAction()}
   if(phase==='intrusion'){clearAction();if(clock>=2&&clock-dt<2)ctx.dialogue.show('おーい……',{name:'？？？',duration:3});if(clock>=5&&clock-dt<5)ctx.dialogue.show('誰か……いないのか……',{name:'？？？',duration:3});if(clock>=8&&clock-dt<8)ctx.dialogue.show('……っ！？',{name:'主人公',duration:2});if(clock>=10&&clock-dt<10)ctx.dialogue.show('またあいつか……！？',{name:'主人公',duration:3});if(clock>=13&&clock-dt<13){hint('階段を上る足音がする。');ctx.dialogue.show('……寂しいよ……。',{name:'？？？',duration:3})}if(clock>=16&&!ctx.dialogue.pending){phase='upstairs-hide';clock=0;stepAt=0;ctx.dialogue.show('……どこかに隠れないと……！',{name:'主人公',duration:3});hint('徘徊者が来る前に身を隠せ')}}
@@ -94,14 +95,14 @@ export function init(ctx){
   if(phase==='encounter'){clearAction();P.yaw=Math.atan2(enemy.x-P.px,enemy.z-P.pz);P.pitch=0;return}
   if(phase==='first-floor-chase'){
    const t=chaseTarget(enemy.x,enemy.z,P.px,P.pz),dx=t.x-enemy.x,dz=t.z-enemy.z,d=Math.hypot(dx,dz),speed=chaseSpeed(clock),v=Math.min(d,speed*dt);
-   if(d>.001){enemy=moveInterior(enemy.x,enemy.z,dx/d*v,dz/d*v);W.ex=enemy.x;W.ez=enemy.z;W.phase+=speed*3.1*dt}
+   if(d>.001){trackEnemy(moveInterior(enemy.x,enemy.z,dx/d*v,dz/d*v));W.ex=enemy.x;W.ez=enemy.z;W.phase+=speed*3.1*dt}
    if(dist(enemy.x,enemy.z)<CHASE.captureRadius&&clearContact(enemy.x,enemy.z,P.px,P.pz)){capture('corridor');return}
    if(dist(groundX(BEDROOM_CUPBOARD.x),BEDROOM_CUPBOARD.standZ)<CHASE.hideRadius)setAction('寝室の押入れに隠れる',hiding1);else clearAction();
    // No arbitrary 19-second loss: capture is based on physical contact only.
   }
   if(phase==='hidden-bedroom'){
    const crossed=t=>clock>=t&&clock-dt<t;
-   if(clock<BOARD_PULL_END&&boardPath.length){const r=followPath(enemy,boardPath,dt*1.5);enemy=r.pos;}
+   if(clock<BOARD_PULL_END&&boardPath.length){const r=followPath(enemy,boardPath,dt*1.5);trackEnemy(r.pos);}
    if(clock<8){hint('（足音が近づいてくる。）');for(const t of [2,4,6])if(crossed(t))audio?.ksPlay?.(7)}
    if(clock>=BOARD_PULL_START&&clock<BOARD_PULL_END){unheld=held?0:unheld+dt;if(unheld>.85){capture('corridor');return}}
    impact=Math.max(0,impact-dt*3.5);
@@ -111,18 +112,32 @@ export function init(ctx){
    if(clock>=BOARD_PULL_START&&clock<BOARD_PULL_END){const gap=boardGap(clock,held,unheld);view.moveBoard(gap,Math.sin(clock*93)*impact*6);const aspect=Math.max(.42,Math.min(2.1,(globalThis.innerWidth||280)/(globalThis.innerHeight||500)));const port=Math.max(.065,Math.min(.24,(gap+4)/200));W.ex=P.px+Math.min(.85,(1-2*port)*.82*aspect/1.28);W.ez=P.pz-.82;W.mode=1;W.phase+=dt*2;}
    if(crossed(21)){hint('（……閉まった。もう行ったのか？）');impact=0}
    if(crossed(26)){hint('');ctx.dialogue.show('……そこにいるんだろ。',{name:'徘徊者',duration:3});}
-   if(clock>=BOARD_PULL_END){if(!patrol)patrol=createPatrol(enemy);const r=patrol.step(dt*1.2);enemy=r.pos;W.ex=enemy.x;W.ez=enemy.z;W.mode=0;W.phase+=r.moved*5;view.moveBoard(0);eye.style.opacity='0';hint('（足音が遠ざかっていく。）');if(crossed(31))audio?.ksPlay?.(7);if(clock>=34){view.moveBoard(0);if(held){action.textContent='板戸から手を離す';return}clearBoard();view.showBedroom();setAction('押入れから出る',()=>{Object.assign(P,hidePose);clearHide();clearBoard();ctx.story.setDialogueLock(false);phase='escape';clock=0;exitPose={px:P.px,pz:P.pz,yaw:P.yaw,pitch:P.pitch};clearAction();hint('見つからないよう玄関へ。')})}}
+   if(clock>=BOARD_PULL_END){if(!patrol)patrol=createPatrol(enemy);const r=patrol.step(dt*1.2);trackEnemy(r.pos);W.ex=enemy.x;W.ez=enemy.z;W.mode=0;W.phase+=r.moved*5;view.moveBoard(0);eye.style.opacity='0';hint('（足音が遠ざかっていく。）');if(crossed(31))audio?.ksPlay?.(7);if(clock>=34){view.moveBoard(0);if(held){action.textContent='板戸から手を離す';return}clearBoard();view.showBedroom();setAction('押入れから出る',()=>{Object.assign(P,hidePose);clearHide();clearBoard();ctx.story.setDialogueLock(false);phase='escape';clock=0;stepAt=0;alertTime=0;alertPath=[];alertReplan=0;exitPose={px:P.px,pz:P.pz,yaw:P.yaw,pitch:P.pitch};clearAction();hint('見つからないよう玄関へ。')})}}
   }
   if(phase==='escape'){
-   if(!patrol)patrol=createPatrol(enemy);const r=patrol.step(dt*1.05);enemy=r.pos;
-   W.ex=enemy.x;W.ez=enemy.z;W.mode=0;W.phase+=r.moved*5;if(clock>=stepAt){audio?.ksPlay?.(7);stepAt=clock+.85}
+   // A lit flashlight gives away the player only when the enemy has a clear view.
+   const d=dist(enemy.x,enemy.z),facing=((enemy.x-P.px)*Math.sin(P.yaw)+(enemy.z-P.pz)*Math.cos(P.yaw))/Math.max(.001,d);
+   const spotted=!!P.lamp&&d<9&&facing>.70&&clearContact(enemy.x,enemy.z,P.px,P.pz);
+   if(spotted){
+    if(alertTime<=0){alertReplan=0;patrol=null;hint('気づかれた！玄関へ！');}
+    alertTime=3;
+   }else alertTime=Math.max(0,alertTime-dt);
+   let moved=0;
+   if(alertTime>0){
+    // Follow the last visible position if the light goes out or a wall intervenes.
+    // Delay re-planning so a phone does not run the collision search every frame.
+    alertReplan-=dt;
+    if(spotted&&(alertReplan<=0||!alertPath.length)){alertPath=planPath(enemy,{x:P.px,z:P.pz});alertReplan=.18;}
+    const r=followPath(enemy,alertPath,dt*2.35);trackEnemy(r.pos);moved=r.moved;
+   }else{if(!patrol){patrol=createPatrol(enemy);alertPath=[];hint('見つからないよう玄関へ。');}const r=patrol.step(dt*1.05);trackEnemy(r.pos);moved=r.moved;}
+   W.ex=enemy.x;W.ez=enemy.z;W.mode=alertTime>0?2:0;W.phase+=moved*(alertTime>0?8:5);if(clock>=stepAt){audio?.ksPlay?.(7);stepAt=clock+(alertTime>0?.38:.85)}
    if(dist(enemy.x,enemy.z)<1.0&&clearContact(enemy.x,enemy.z,P.px,P.pz)){failExit();return}
    if(dist(0,-.8)<1.35){setAction('玄関を開ける（長押し）',()=>{});action.onpointerdown=beginExit}else {clearAction();action.onpointerdown=null}
   }
   if(phase==='exit-hold'){
    musicLevel(Math.min(1,music+dt*2));
    const approach=Math.min(1,clock/.18);P.px=exitStartX*(1-approach);P.pz=exitStartZ+(-.76-exitStartZ)*approach;
-   const r=followPath(enemy,exitPath,exitEnemySpeed*dt);enemy=r.pos;
+   const r=followPath(enemy,exitPath,exitEnemySpeed*dt);trackEnemy(r.pos);
    // Door hand-contact, then a smooth turn over the shoulder to track the approaching figure.
    P.yaw=exitLook(clock,exitStartYaw,Math.atan2(enemy.x-P.px,enemy.z-P.pz));P.pitch=exitStartPitch*(1-Math.min(1,clock/.8));
    action.textContent='玄関を開けている… '+Math.max(1,Math.ceil(EXIT_SECONDS-clock))+'秒';
@@ -141,7 +156,7 @@ export function init(ctx){
    W.beginCapture(()=>{
     if(phase!==capturedPhase)return;
     clock=0;stepAt=0;ctx.story.setDialogueLock(false);
-    if(where==='exit'&&exitPose){Object.assign(P,exitPose);patrol=createPatrol({x:0,z:5.5});enemy=patrol.pos;phase='escape';hint('もう一度、玄関へ向かおう。')}
+    if(where==='exit'&&exitPose){Object.assign(P,exitPose);patrol=createPatrol({x:0,z:5.5},1);enemy=patrol.pos;alertTime=0;alertPath=[];alertReplan=0;heading={x:0,z:-1};phase='escape';hint('もう一度、玄関へ向かおう。')}
     else if(where==='upstairs'){teleport(true);phase='upstairs-hide';hint('もう一度、隠れ場所を目指そう。')}
     else {teleport(false);phase='approach-corridor';hint('もう一度、寝室を目指そう。')}
    });
@@ -153,7 +168,10 @@ export function init(ctx){
  exitPath=planPath(enemy,{x:0,z:.15});exitEnemySpeed=Math.max(.9,pathLength(enemy,exitPath)/4.65);
  W.ex=enemy.x;W.ez=enemy.z;W.mode=2;W.phase=0;
  ctx.story.setDialogueLock(true);action.setPointerCapture?.(e.pointerId);audio?.ksMetal?.();knock(.9);musicLevel(.8);ctx.dialogue.show('そこにいるのか！？',{name:'徘徊者',duration:3});hint('');const release=e=>{if(phase==='exit-hold'&&(e?.pointerId===undefined||e.pointerId===exitPointer))failExit()};action.onpointerup=action.onpointercancel=action.onlostpointercapture=release;action.onpointerdown=null}
- function draw(p){G.draw(floor);if(phase==='talk')G.drawPriest(p);if(phase==='hidden-upstairs'&&peeking){if(clock>=PEEK_TURN_START&&clock<PEEK_END){W.ex=CLOSET_WANDERER.x;W.ez=CLOSET_WANDERER.z;W.mode=1;W.phase=0;W.drawEnemy(false,'closet')}else G.drawRear(p);}if(phase==='hidden-bedroom'&&clock>=BOARD_PULL_START&&clock<BOARD_PULL_END)W.drawEnemy(true);if(phase==='encounter')W.drawEnemy(false,'encounter');else if(phase==='first-floor-chase'||phase==='escape'||phase==='exit-hold')W.drawEnemy()}
- function testStart(id){reset();Object.assign(P,{px:0,pz:0,yaw:0,pitch:0});if(id==='talk'){enter();ctx.story.setDialogueLock(true);return}phase='explore';if(id==='explore')return;if(id==='living'){Object.assign(P,{px:groundX(-1.75),pz:4.42,yaw:-Math.PI/2,pitch:-.12});return}if(id==='kitchen'){Object.assign(P,{px:groundX(1.75),pz:4.42,yaw:Math.PI/2,pitch:-.08});return}if(id==='stairs'||id==='archivewall'){teleport(true);if(id==='stairs')Object.assign(P,{px:STAIRS_2.x,pz:STAIRS_2.z,yaw:-Math.PI/2,pitch:-.62});else Object.assign(P,{px:20.09,pz:3.8,yaw:Math.PI,pitch:-.18});return}if(id==='archive'||id==='intrusion'||id==='peek'){teleport(true);if(id==='archive')return;for(let i=0;i<5;i++)archiveItems.add(i);if(id==='intrusion'){beginIntrusion();return}Object.assign(P,{px:UPSTAIRS_CLOSET.x,pz:UPSTAIRS_CLOSET.standZ});hiding2();return}Object.assign(P,{px:groundX(BEDROOM_CUPBOARD.x),pz:BEDROOM_CUPBOARD.standZ,yaw:Math.PI});if(id==='bedroom'){enemy={...BOARD_APPROACH};hiding1();return}if(id==='chase'){Object.assign(P,{px:0,pz:7.35,yaw:Math.PI,pitch:0});beginEncounter();return}if(id==='exit'||id==='exitdoor'){if(id==='exitdoor')Object.assign(P,{px:0,pz:-.76,yaw:Math.PI,pitch:0});phase='escape';patrol=createPatrol({x:0,z:5.5});enemy=patrol.pos;W.ex=enemy.x;W.ez=enemy.z;exitPose={px:P.px,pz:P.pz,yaw:P.yaw,pitch:P.pitch};hint('見つからないよう玄関へ。');return}throw Error('Unknown test checkpoint: '+id)}
+ function draw(p){G.draw(floor);if(phase==='talk')G.drawPriest(p);if(phase==='hidden-upstairs'&&peeking){if(clock>=PEEK_TURN_START&&clock<PEEK_END){W.ex=CLOSET_WANDERER.x;W.ez=CLOSET_WANDERER.z;W.mode=1;W.phase=0;W.drawEnemy(false,'closet')}else G.drawRear(p);}if(phase==='hidden-bedroom'&&clock>=BOARD_PULL_START&&clock<BOARD_PULL_END)W.drawEnemy(true);if(phase==='encounter')W.drawEnemy(false,'encounter');else if(phase==='first-floor-chase'||phase==='escape'||phase==='exit-hold')W.drawEnemy(false,'normal',heading)}
+ function testStart(id){reset();Object.assign(P,{px:0,pz:0,yaw:0,pitch:0});if(id==='talk'){enter();ctx.story.setDialogueLock(true);return}phase='explore';if(id==='explore')return;if(id==='living'){Object.assign(P,{px:groundX(-1.75),pz:4.42,yaw:-Math.PI/2,pitch:-.12});return}if(id==='kitchen'){Object.assign(P,{px:groundX(1.75),pz:4.42,yaw:Math.PI/2,pitch:-.08});return}if(id==='stairs'||id==='archivewall'){teleport(true);if(id==='stairs')Object.assign(P,{px:STAIRS_2.x,pz:STAIRS_2.z,yaw:-Math.PI/2,pitch:-.62});else Object.assign(P,{px:20.09,pz:3.8,yaw:Math.PI,pitch:-.18});return}if(id==='archive'||id==='intrusion'||id==='peek'){teleport(true);if(id==='archive')return;for(let i=0;i<5;i++)archiveItems.add(i);if(id==='intrusion'){beginIntrusion();return}Object.assign(P,{px:UPSTAIRS_CLOSET.x,pz:UPSTAIRS_CLOSET.standZ});hiding2();return}Object.assign(P,{px:groundX(BEDROOM_CUPBOARD.x),pz:BEDROOM_CUPBOARD.standZ,yaw:Math.PI});if(id==='bedroom'){enemy={...BOARD_APPROACH};hiding1();return}if(id==='chase'){Object.assign(P,{px:0,pz:7.35,yaw:Math.PI,pitch:0});beginEncounter();return}if(id==='patrol'){
+ Object.assign(P,{px:0,pz:8.5,yaw:Math.PI,pitch:0,lamp:false});const lamp=ctx.dom?.$('lamp');if(lamp)lamp.style.opacity='.5';
+ phase='escape';patrol=createPatrol({x:0,z:5.9},1);enemy=patrol.pos;W.ex=enemy.x;W.ez=enemy.z;W.mode=0;W.phase=0;exitPose={px:P.px,pz:P.pz,yaw:P.yaw,pitch:P.pitch};hint('見つからないよう玄関へ。');return;
+ }if(id==='exit'||id==='exitdoor'){if(id==='exitdoor')Object.assign(P,{px:0,pz:-.76,yaw:Math.PI,pitch:0});phase='escape';patrol=createPatrol({x:0,z:5.5},1);enemy=patrol.pos;W.mode=0;W.phase=0;W.ex=enemy.x;W.ez=enemy.z;exitPose={px:P.px,pz:P.pz,yaw:P.yaw,pitch:P.pitch};hint('見つからないよう玄関へ。');return}throw Error('Unknown test checkpoint: '+id)}
  return Object.freeze({enter,reset,update,draw,testStart,get active(){return phase!=='idle'},get phase(){return phase},get floor(){return floor},entry:G.entry});
 }

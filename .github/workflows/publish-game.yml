@@ -7,6 +7,7 @@ on:
       - 'style.css'
       - 'js/**'
       - 'images/sprites46/**'
+      - 'images/sprites-hd/**'
       - '.github/workflows/publish-game.yml'
   workflow_dispatch:
 permissions:
@@ -68,6 +69,10 @@ jobs:
               dest=root/src
               dest.parent.mkdir(parents=True,exist_ok=True)
               shutil.copyfile(src,dest)
+          src=pathlib.Path('images/sprites-hd/front-walk-run.webp')
+          dest=root/src
+          dest.parent.mkdir(parents=True,exist_ok=True)
+          shutil.copyfile(src,dest)
           html=pathlib.Path('index.html').read_text(encoding='utf-8')
           html=html.replace('js/main.js',jsdir+'/main.js').replace('style.css',css)
           (root/'index.html').write_text(html,encoding='utf-8')

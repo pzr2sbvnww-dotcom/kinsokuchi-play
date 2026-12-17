@@ -26,14 +26,15 @@ export function planPath(start,end){
 export function pathLength(start,path){let d=0,p=start;for(const q of path){d+=distance(p,q);p=q}return d}
 export function followPath(pos,path,metres){let moved=0;while(path.length&&metres>1e-8){const t=path[0],d=distance(pos,t);if(d<1e-6){path.shift();continue}const v=Math.min(metres,d),next=moveInterior(pos.x,pos.z,(t.x-pos.x)*v/d,(t.z-pos.z)*v/d),step=distance(pos,next);if(step<1e-8)break;pos=next;moved+=step;metres-=step;if(distance(pos,t)<1e-5)path.shift()}return {pos,moved}}
 export const PATROL_POINTS=Object.freeze([
- {x:0,z:7.35},{x:groundX(-2.45),z:7.85},{x:0,z:7.35},{x:groundX(2.3),z:7.35},
- {x:0,z:7.35},{x:0,z:4.4},{x:groundX(2.25),z:4.4},{x:0,z:4.4},
- {x:groundX(-2.2),z:4.4},{x:0,z:4.4},{x:0,z:1.45},{x:groundX(-2.3),z:1.45},
- {x:0,z:1.45},{x:groundX(2.3),z:1.45},{x:0,z:1.45}
+ {x:0,z:7.35},{x:0,z:4.4},{x:groundX(-2.2),z:4.4},
+ {x:0,z:4.4},{x:0,z:1.45},{x:groundX(-2.3),z:1.45},
+ {x:0,z:1.45},{x:groundX(2.3),z:1.45},{x:0,z:1.45},
+ {x:0,z:4.4},{x:groundX(2.25),z:4.4},{x:0,z:4.4},
+ {x:0,z:7.35},{x:groundX(-2.45),z:7.85},{x:0,z:7.35},{x:groundX(2.3),z:7.35}
 ].map(Object.freeze));
 export const BOARD_APPROACH=Object.freeze({x:BEDROOM_CUPBOARD.cameraX,z:BEDROOM_CUPBOARD.cameraZ-.82});
-export function createPatrol(start=BOARD_APPROACH){
- let pos={...start},index=0,path=[];
+export function createPatrol(start=BOARD_APPROACH,startIndex=0){
+ let pos={...start},index=startIndex,path=[];
  return {get pos(){return pos},step(metres){
   if(!path.length){path=planPath(pos,PATROL_POINTS[index]);index=(index+1)%PATROL_POINTS.length}
   const r=followPath(pos,path,metres);pos=r.pos;return r;
