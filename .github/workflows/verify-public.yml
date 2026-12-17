@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        test: ${{ fromJSON(contains(github.event.head_commit.message, '[startup-only]') && '["startup"]' || '["startup","return","endings","interior","shed","polish","patrol"]') }}
+        test: ${{ fromJSON(contains(github.event.head_commit.message, '[startup-only]') && '["startup"]' || '["startup","return","endings","interior","shed","polish","patrol","timed"]') }}
     steps:
       - name: Install Chromium test driver
         run: |
@@ -27,13 +27,13 @@ jobs:
           node --input-type=commonjs <<'JS'
           const {chromium}=require('playwright'), assert=require('node:assert/strict');
           (async()=>{
-            const marker=(await (await fetch(process.env.GAME_URL+'version.txt?verify=1cac19044933')).text()).trim();assert.equal(marker,'1cac1904493355e2aaa8fc5a4aeee31f887be8b6');
+            const marker=(await (await fetch(process.env.GAME_URL+'version.txt?verify=85e51bb09540')).text()).trim();assert.equal(marker,'85e51bb0954069849e7abd6de9b0271af31eb069');
             const browser=await chromium.launch({headless:true,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
             try{
               const errors=[],test=process.env.TEST_CASE;
               const context=await browser.newContext({viewport:{width:320,height:568},hasTouch:true});
               context.setDefaultTimeout(90000);context.setDefaultNavigationTimeout(90000);
-              let page;async function fresh(){if(page)await page.close();page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400&&!r.url().endsWith('favicon.ico'))errors.push(r.status()+' '+r.url())});await page.goto(process.env.GAME_URL+(test==='startup'?'?verify=patrol20-1cac19044933':'?dev=1&verify=patrol20-1cac19044933'),{waitUntil:'domcontentloaded'});await page.locator('#start').waitFor()}
+              let page;async function fresh(){if(page)await page.close();page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400&&!r.url().endsWith('favicon.ico'))errors.push(r.status()+' '+r.url())});await page.goto(process.env.GAME_URL+(test==='startup'?'?verify=patrol20-85e51bb09540':'?dev=1&verify=patrol20-85e51bb09540'),{waitUntil:'domcontentloaded'});await page.locator('#start').waitFor()}
               await context.addInitScript(()=>{
                 let q=[],t=0,i=0,render=true;
                 const p=WebGLRenderingContext.prototype,locations=new WeakMap(),oldLocation=p.getUniformLocation,oldUniform=p.uniform1f;
@@ -62,8 +62,8 @@ jobs:
                 assert.equal(await $('#next').isDisabled(),true);await frames(100);assert.equal(await text('#dialogText'),'……GPSずれてるな。');const subRect=await $('#sub').boundingBox();assert.ok(subRect&&subRect.height>0);const sx=subRect.x+subRect.width/2,sy=subRect.y+subRect.height/2;assert.ok(await page.evaluate(([x,y])=>document.getElementById('sub').contains(document.elementFromPoint(x,y)),[sx,sy]),'GPS log has real touch hit area');await page.touchscreen.tap(sx,sy);assert.equal(await $('#next').isDisabled(),false);console.log('PASS normal startup, mobile taps, persistent dialogue, lamp, run and GPS log outside map');
               }
               if(test==='return'){
-                await checkpoint('return');await frames(275);
-                assert.equal(await text('#dialogText'),'とにかく走った。');await drain();
+                await checkpoint('return');await frames(32);assert.equal(await text('#dialogText'),'とにかく走った。');assert.equal(await visible('#dialogNext'),false);
+                await frames(245);assert.equal(await text('#dialogText'),'');console.log('PASS return intro auto advances without taps');
                 assert.ok((await page.evaluate(()=>window.__reds)).includes(1),'red moon on return road');
                 await page.keyboard.down('Shift');try{await move('w',399);assert.doesNotMatch(await text('#dialogText'),/うわっ！？/);await move('w',1)}finally{await page.keyboard.up('Shift')}
                 assert.equal(await text('#dialogText'),'うわっ！？');console.log('PASS 20-second running distance');await frames(80);assert.match(await text('#hud'),/農道/);
@@ -126,7 +126,8 @@ jobs:
                 await fresh();await checkpoint('bedroom');await hold('#houseAction',700);await frames(3);assert.match(await text('#houseAction'),/押入れから出る/);await click('#houseAction');await frames(2);assert.equal(await visible('#bedroomBoard'),false);
                 await checkpoint('exitdoor');await hold('#houseAction',100);await frames(34);assert.match(await text('#hud'),/農道/);
                 assert.equal(await text('#houseHint'),'古民家から脱出した。');assert.ok(await visible('#houseHint'));assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector('#houseHint')).zIndex),'41');
-                await frames(50);assert.equal(await text('#houseHint'),'古民家から脱出した。');await frames(8);assert.equal(await text('#houseHint'),'');console.log('PASS escape notice stays visible across the transition for 4.5 seconds');
+                assert.equal(await text('#dialogText'),'うわぁぁああ！！！');assert.equal(await visible('#dialogNext'),false);
+                await frames(23);assert.equal(await text('#houseHint'),'古民家から脱出した。');await frames(5);assert.equal(await text('#houseHint'),'');await frames(260);assert.equal(await text('#dialogText'),'');console.log('PASS escape notice and intro disappear automatically without tapping');
                 console.log('PASS stairs both directions, diary menu, hiding hold, escape');
               }
               if(test==='polish'){
@@ -146,6 +147,16 @@ jobs:
                 for(let i=0;i<34;i++){await frames(5);const now=await enemy();assert.ok(now,'patrolling wanderer must still be rendered');const d=Math.hypot(now[0]-previous[0],now[2]-previous[2]);assert.ok(d<.27,'no teleport: '+d);travel+=d;previous=now}
                 assert.ok(travel>6);console.log('PASS walking patrol with continuous rendered coordinates');
                 
+              }
+              if(test==='timed'){
+                await checkpoint('peek');await frames(98);assert.equal(await text('#dialogText'),'会いたい……。');assert.equal(await visible('#dialogNext'),false);
+                await frames(61);assert.equal(await text('#dialogText'),'寂しいよ……。');await frames(61);assert.equal(await text('#dialogText'),'');
+                await frames(40);assert.equal(await text('#dialogText'),'……まずい。');await frames(62);assert.equal(await text('#dialogText'),'');
+                await frames(61);assert.equal(await text('#houseAction'),'外に出る');await frames(65);assert.equal(await text('#houseHint'),'');
+                await checkpoint('bedroom');const b=await $('#houseAction').boundingBox();await page.mouse.move(b.x+b.width/2,b.y+b.height/2);await page.mouse.down();try{
+                  await frames(519);assert.equal(await text('#dialogText'),'……そこにいるんだろ。');assert.equal(await visible('#dialogNext'),false);await frames(53);assert.equal(await text('#dialogText'),'……そこにいるんだろ。');await frames(9);assert.equal(await text('#dialogText'),'');await frames(102);
+                }finally{await page.mouse.up()}await frames(2);assert.equal(await text('#houseAction'),'押入れから出る');
+                console.log('PASS closet and board logs vanish after three seconds without tapping or interrupting hold');
               }
               if(test==='patrol'){
                 await checkpoint('patrol');await page.waitForTimeout(1500);await frames(2);
