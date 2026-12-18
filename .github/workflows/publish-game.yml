@@ -75,7 +75,7 @@ jobs:
               dest=root/src
               dest.parent.mkdir(parents=True,exist_ok=True)
               shutil.copyfile(src,dest)
-          for name in ['mio-front.webp','mio-back.webp','scarecrow-front.webp','scarecrow-back.webp','mio-rift-front.webp','mio-paddy-front.webp','materials.webp','props.webp','sky-clouds.webp','shrine-eye.webp','soumei-back.webp','villager-fallen-front.webp','villager-crouch-front.webp']:
+          for name in ['mio-front.webp','mio-back.webp','scarecrow-front.webp','scarecrow-back.webp','mio-rift-front.webp','mio-paddy-front.webp','materials.webp','props.webp','sky-clouds.webp','shrine-eye.webp','soumei-back.webp','villager-fallen-front.webp','villager-crouch-front.webp','mio-walk.webp','soumei-walk.webp','mio-cry-front.webp','mio-mud-front.webp','hand-hold.webp','memory-family.webp','memory-field.webp','memory-hunger.webp']:
               src=pathlib.Path('images/endings')/name
               dest=root/src
               dest.parent.mkdir(parents=True,exist_ok=True)
@@ -92,6 +92,8 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
+      - name: Wait for Pages artifact indexing
+        run: sleep 25
       - id: deployment
         uses: actions/deploy-pages@v4
       - name: Verify live release marker
