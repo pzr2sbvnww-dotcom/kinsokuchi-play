@@ -72,7 +72,7 @@ if(K>24.5&&K<25.5){
 }
 
 // Ending-only photographic atlases. Existing terrain and interiors keep their original material IDs.
-if((K>=29.5&&K<39.5)||K>43.5){
+if((K>=29.5&&K<39.5)||(K>43.5&&K<44.5)){
  float index=floor(K+.5)-30.;if(index>13.5)index=3.;else if(index>8.5)index=2.;
  vec2 coord=abs(normal.y)>.45?wp.xz:vec2(abs(normal.x)>.65?wp.z:wp.x,-wp.y);
  if(K>37.5&&K<38.5)coord*=vec2(1.3,.48);else coord*=K>34.5&&K<35.5?1.65:.85;
@@ -85,7 +85,7 @@ if((K>=29.5&&K<39.5)||K>43.5){
  // Remove tiny high-frequency texture shimmer with distance without washing out nearby detail.
  color=mix(color,C*.69,smoothstep(12.,48.,dist)*.30);
  color*=.85+.23*noise(wp.xz*.46+wp.y*.3);
- if(K>38.5&&K<39.5){float rip=noise(wp.xz*vec2(7.,22.)+vec2(endingTime*.16,endingTime*.25));float reflectance=pow(1.-abs(normalize(d).y),3.);color=mix(color*.49,mix(vec3(.14,.165,.172),vec3(.25,.047,.038),skyAnger),reflectance*(.72+.25*rip));}
+ if(K>38.5&&K<39.5){float rip=noise(wp.xz*vec2(7.,22.)+vec2(endingTime*.16,endingTime*.25));float reflectance=pow(1.-abs(normalize(d).y),3.);color=mix(vec3(.026,.065,.087)*(1.+rip*.38),mix(vec3(.23,.29,.34),vec3(.28,.055,.047),skyAnger),.30+reflectance*.58);color+=vec3(.055,.075,.08)*smoothstep(.62,.87,rip);}
 }
 if(K>=39.5&&K<43.5&&endingPropsReady>.5){
  float index=floor(K+.5)-40.;vec2 tile=vec2(mod(index,2.),floor(index/2.));
@@ -101,7 +101,15 @@ float cone=smoothstep(.78,.965,dot(normalize(d),forward));float l=lamp*cone/(1.+
  float tightCone=smoothstep(.945,.991,dot(normalize(d),forward));float shortReach=1./(1.+dist*dist*.40);float narrowTorch=lamp*tightCone*shortReach;lit=color*(vec3(.72,.80,.84)*ambient*ao*recess*.30+warm*narrowTorch*.82);
  if((K>20.5&&K<22.5)||(K>23.5&&K<24.5))lit+=color*.12*pow(max(0.,dot(normal,-normalize(d))),4.)*l;
 }if(K>2.5&&K<3.5)lit=mix(color,color*.06,red*step(.25,color.r));if(K>7.5&&K<8.5)lit=color;if(K>12.5&&K<13.5){float paper=.88+.12*noise(wp.xy*22.);lit=color*paper*mix(.40,.86,houseReveal);}if(K>=29.5){lit+=color*(vec3(.26,.14,.115)*skyAnger+endingDay*.36+endingRoom*.28);if(K>38.5&&K<39.5)lit+=vec3(.38,.29,.22)*l*pow(noise(wp.xz*vec2(8.,19.)+endingTime*.4),4.);}
-float farDist=max(0.,dist-(K>=29.5?13.:24.));float groundMist=exp(-max(0.,wp.y)*.065);float haze=noise(wp.xz*.028)*.35+.83;float fog=1.-exp(-farDist*(.008+.008*groundMist)*haze);vec3 sceneFog=mix(vec3(.047,.066,.086),vec3(.077,.025,.031),skyAnger);vec3 result=mix(lit,sceneFog,min(fog,.96));if(K>8.5&&K<12.5){result=mix(sceneFog*.94,result,houseReveal);}gl_FragColor=vec4(result,1.);}`;
+if(K>44.5&&K<45.5){
+ // Moving, depthless otherworld pattern: knotted streams of black/violet instead of a cracked road.
+ vec2 v=wp.xz*vec2(2.8,2.1);float tm=endingTime*.85;
+ float a=noise(v*.48+vec2(tm*.24,-tm*.18)),b=noise(v*.76+vec2(-tm*.31,tm*.24));
+ float vein=pow(.5+.5*sin(v.x*3.+v.y*1.2+sin(v.y*2.4-tm)*3.8+a*12.+tm),4.);
+ float knots=pow(.5+.5*sin(v.y*4.2+sin(v.x*3.2+tm)*5.+b*9.-tm*.7),6.);
+ lit=vec3(.007,.002,.015)+vec3(.095,.014,.13)*vein*(.55+.45*b)+vec3(.12,.025,.045)*knots*.65;
+ }
+ float farDist=max(0.,dist-(K>=29.5?13.:24.));float groundMist=exp(-max(0.,wp.y)*.065);float haze=noise(wp.xz*.028)*.35+.83;float fog=1.-exp(-farDist*(.008+.008*groundMist)*haze);vec3 sceneFog=mix(vec3(.047,.066,.086),vec3(.077,.025,.031),skyAnger);vec3 result=mix(lit,sceneFog,min(fog,.96));if(K>8.5&&K<12.5){result=mix(sceneFog*.94,result,houseReveal);}gl_FragColor=vec4(result,1.);}`;
 function shader(type,src){let o=gl.createShader(type);gl.shaderSource(o,src);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(o));return o}let program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vs));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,fs));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);
 const skyVS=`attribute vec2 a; varying vec2 v;void main(){v=a;gl_Position=vec4(a,0.,1.);}`;
 const skyFS=`precision highp float;varying vec2 v;uniform float yaw,pitch,aspect,red,anger,dawn,photoReady,skyTime;uniform sampler2D photoClouds;

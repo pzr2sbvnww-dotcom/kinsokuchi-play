@@ -1,14 +1,22 @@
-import {p,n,s,line,scene,walk,auto,wait,action,hold,cue,ending} from './steps.js?v=20261218-flow1';
+import {p,n,s,line,scene,walk,auto,wait,action,hold,cue,ending} from './steps.js?v=20261218-bond1';
 import {INTRO,ACTS} from './sacred-dialogue.js';
-const canonical=ACTS.flatMap(act=>act.map(([name,text])=>line(name,text)));
+const remember=photo=>scene('memory','memory',{reset:false,photo});
+const house=()=>scene('house','silent',{reset:false});
+const inserts={
+ '1:5':remember('memory-field'),'1:9':remember('memory-hunger'),'1:15':remember('memory-family'),'1:19':house(),
+ '2:10':remember('memory-hunger'),'2:16':house(),
+ '3:8':remember('memory-field'),'3:15':remember('memory-hunger'),'3:24':house()
+};
+// Preserve every canonical line in order, only insert visual flashback cues.
+const canonical=ACTS.flatMap((act,a)=>act.flatMap(([name,text],i)=>[...(inserts[a+':'+i]?[inserts[a+':'+i]]:[]),line(name,text)]));
 export const END06=[
- scene('house-empty','silent'),walk(2,'古民家に戻る'),scene('house-empty','silent'),...INTRO.slice(0,2).map(n),action('押し入れに身を隠す'),scene('black','black'),...INTRO.slice(2).map(n),cue('door'),cue('step'),wait(1.5),s('……戻ったぞ。'),n('宗明の声だった。'),n('私は安堵し、押し入れから出た。'),scene('house','silent'),...canonical.slice(3),
+ scene('house-empty','silent'),walk(2,'古民家に戻る'),scene('house-empty','silent',{reset:false}),...INTRO.slice(0,2).map(n),action('押し入れに身を隠す'),scene('black','black'),...INTRO.slice(2).map(n),cue('door'),cue('step'),wait(1.5),s('……戻ったぞ。'),n('宗明の声だった。'),n('私は安堵し、押し入れから出た。'),scene('house','silent'),...canonical.slice(3),
  // Eighth act: no divine figure or eyes.
  scene('black','black'),n('私は宗明の後についていった。'),n('どれほど歩いただろう。'),n('やがて、深い森の中へと足を踏み入れた。'),
  scene('forest'),walk(5,'宗明の後についていく'),s('……ここから先は、神の御座す場所だ。'),s('決して余計なことはせず、私の後について参れ。'),p('……はい。'),walk(6,'宗明の後についていく'),scene('tree'),walk(2.5,'御神木の方へ'),p('……血……？'),s('……ここに座れ。'),action('膝をつく'),scene('tree','kneel',{reset:false}),p('…………。'),
  // Ninth act: replace the petition with an apology, without a success signal.
  hold('祈る',6,[['主人公','……お願いします。'],['主人公','元の世界に帰してください……。'],['主人公','……どうか、お願いします……。']]),cue('rumble'),
- scene('black','black'),s('親が子を看取り、子が親を看取る。'),s('私は村人たちに、神の土地を耕すことを許した。'),s('千年近く経った今も、あの者たちは飢え続けておる。'),s('だが、私には謝罪をやめる理由も、資格もない。'),p('…………。'),cue('rumble'),wait(2.5),
+ remember('memory-family'),s('親が子を看取り、子が親を看取る。'),remember('memory-field'),s('私は村人たちに、神の土地を耕すことを許した。'),remember('memory-hunger'),s('千年近く経った今も、あの者たちは飢え続けておる。'),scene('tree','kneel',{reset:false}),s('だが、私には謝罪をやめる理由も、資格もない。'),p('…………。'),cue('rumble'),wait(2.5),
  hold('謝る',6,[['主人公','……ごめんなさい。'],['主人公','……何も知らずに、踏み込んでしまって……。'],['主人公','……本当に、ごめんなさい……。']]),cue('rumble'),
  // Tenth act: the priest's punishment is heard, never directly shown.
  scene('black','black'),p('……本当に、ごめんなさい……。'),s('……どうか、私の罪をお許しくだされ。'),cue('rumble'),s('……誠に、申し訳ございませぬ。'),cue('crush'),wait(.8),p('……っ！？'),
