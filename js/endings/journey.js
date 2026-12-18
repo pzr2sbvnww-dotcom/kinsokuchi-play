@@ -32,7 +32,7 @@ export function advanceJourney(j,P,dt,walking){
   }else e.pace=0;
  }
  if(j.mode==='rescue'&&j.kind==='north'){
-  j.sinkTime+=dt;j.sink=.79*smooth(.4,10,j.sinkTime);j.encroach=smooth(.2,10,j.sinkTime);
+  j.sinkTime+=dt;j.sink=.665*smooth(.4,10,j.sinkTime);j.encroach=smooth(.2,10,j.sinkTime);
  }else if(j.mode==='gone'&&j.kind==='north'){j.encroach=smooth(.2,10,j.sinkTime);}
  if(j.align>0){const target=Math.atan2(pathCenter(j.kind,P.pz+4)-P.px,4),delta=Math.atan2(Math.sin(target-P.yaw),Math.cos(target-P.yaw)),k=1-Math.exp(-dt*8);P.yaw+=delta*k;j.align=Math.max(0,j.align-dt)}
  if(j.focusEnemy>0&&j.enemy){const yaw=Math.atan2(j.enemy.x-P.px,j.enemy.z-P.pz),delta=Math.atan2(Math.sin(yaw-P.yaw),Math.cos(yaw-P.yaw)),k=1-Math.exp(-dt*7);P.yaw+=delta*k;P.pitch*=1-k;j.focusEnemy=Math.max(0,j.focusEnemy-dt)}

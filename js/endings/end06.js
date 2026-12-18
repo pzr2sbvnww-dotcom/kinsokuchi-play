@@ -1,4 +1,4 @@
-import {p,n,s,line,scene,walk,auto,wait,action,hold,cue,ending} from './steps.js?v=20261218-bond1';
+import {p,n,s,line,scene,walk,auto,wait,action,hold,cue,ending} from './steps.js?v=20261218-bond2';
 import {INTRO,ACTS} from './sacred-dialogue.js';
 const remember=photo=>scene('memory','memory',{reset:false,photo});
 const house=()=>scene('house','silent',{reset:false});

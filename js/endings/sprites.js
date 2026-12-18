@@ -17,12 +17,12 @@ export function createEndingSprites(R){
   const img=new Image();img.onload=()=>{f.ratio=(img.naturalWidth||img.width)/(img.naturalHeight||img.height);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,f.texture);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);
    for(const p of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,p,gl.LINEAR);
    for(const p of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,p,gl.CLAMP_TO_EDGE);f.ready=true};
-  img.src=(type==='soumei'&&view==='front'?'images/soumei-front.webp':'images/endings/'+type+'-'+view+'.webp')+'?v='+(type==='mio-cry'||type==='mio-mud'?'20261218-bond1':'20261218-art4');
+  img.src=(type==='soumei'&&view==='front'?'images/soumei-front.webp':'images/endings/'+type+'-'+view+'.webp')+'?v='+(type==='mio-cry'||type==='mio-mud'?'20261218-bond2':'20261218-art4');
  }
  // Atlas cells are normalized to a common height and baseline. Front row, back row.
  for(const [type,url,cols,rows] of [['mio','images/endings/mio-walk.webp',4,2],['soumei','images/endings/soumei-walk.webp',4,2],['wanderer','images/sprites-hd/front-blackeyes.webp',4,2]]){
   const f={texture:gl.createTexture(),ready:false,cols,rows,ratio:.43};assets[type+'-walk']=f;const im=new Image();
-  im.onload=()=>{f.ratio=(im.naturalWidth/cols)/(im.naturalHeight/rows);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,f.texture);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,im);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);f.ready=true};im.src=url+'?v=20261218-bond1';
+  im.onload=()=>{f.ratio=(im.naturalWidth/cols)/(im.naturalHeight/rows);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,f.texture);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,im);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);f.ready=true};im.src=url+'?v=20261218-bond2';
  }
  const ready=type=>!!assets[type+'-front']?.ready&&(type.startsWith('mio-')||type.startsWith('villager-')||!!assets[type+'-back']?.ready);
  function draw(list,P,{yaw=P.yaw,pitch=P.pitch,eyeY=1.65,day=false}={}){

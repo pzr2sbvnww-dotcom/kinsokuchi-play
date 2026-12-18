@@ -1,6 +1,6 @@
 import {endingSky} from './sky-palette.js';
-import {createEndingSprites} from './sprites.js?v=20261218-bond1';
-import {NORTH_TRAP,FIELD_TRAP,FIELD_MEET,pathCenter,smooth,landscapeFor} from './journey.js?v=20261218-bond1';
+import {createEndingSprites} from './sprites.js?v=20261218-bond2';
+import {NORTH_TRAP,FIELD_TRAP,FIELD_MEET,pathCenter,smooth,landscapeFor} from './journey.js?v=20261218-bond2';
 // Small, lazy-built scene meshes. The existing renderer owns the GPU program.
 // No original terrain or room buffers are mutated.
 export const dependencies=['renderer','terrain','farmhouse-interior'];
@@ -178,7 +178,7 @@ export function init(ctx){
      // Reflections become more irregular and the narrow mud bank becomes damaged
      // toward the fixed rupture. Small dark wet seams lead into the opening.
      for(let i=0;i<42;i++){const z=53+i*.66,a=smooth(53,FIELD_TRAP,z),x=(rand()-.5)*.56;t([x,.014,z],[x+.015+a*.06,.014,z+.10],[x+(.14+rand()*.12)*a,.014,z+.31],[.019,.014,.019],8)}
-     const z=FIELD_TRAP;for(let i=0;i<28;i++){const a=i*Math.PI*2/28,b=(i+1)*Math.PI*2/28,r=.72+.085*Math.sin(a*7),r2=.72+.085*Math.sin(b*7);t([.05,.028,z],[.05+Math.cos(a)*r,.028,z+Math.sin(a)*.60],[.05+Math.cos(b)*r2,.028,z+Math.sin(b)*.60],[.005,.003,.006],8)}
+     const z=FIELD_TRAP;for(let i=0;i<28;i++){const a=i*Math.PI*2/28,b=(i+1)*Math.PI*2/28,r=.72+.085*Math.sin(a*7),r2=.72+.085*Math.sin(b*7);t([.05,.028,z],[.05+Math.cos(a)*r,.028,z+Math.sin(a)*.60],[.05+Math.cos(b)*r2,.028,z+Math.sin(b)*.60],[.095,.074,.059],39)}
     }
     if(name==='junction'){
       for(let i=0;i<3;i++){const x=i===0?12:i===1?-12:-7,z=i===2?23:8,w=i===1?.45:1.1;const a=[-w,.025,2],b=[w,.025,2],d=[x-w,.025,z],e=[x+w,.025,z];q(a,b,e,d,[.3,.28,.24],4)}
@@ -189,7 +189,7 @@ export function init(ctx){
     if(name==='mio-road'||name==='field-mio' )actor(.35,4,'mio');
     if(name==='field-mio-grab')actor(.10,2.65,'mio-paddy');
     if(name==='field-player-grab')actor(.12,2.6,'mio');
-    if(name==='field-mio-grab'||name==='field-player-grab'||name==='field-underwater'){for(let i=0;i<18;i++){const a=i*Math.PI*2/18,b=a+.35;t([0,.024,2.65],[Math.cos(a)*.65,.025,2.65+Math.sin(a)*.52],[Math.cos(b)*.62,.025,2.65+Math.sin(b)*.51],[.005,.003,.006],8)}}
+    if(name==='field-mio-grab'||name==='field-player-grab'||name==='field-underwater'){for(let i=0;i<18;i++){const a=i*Math.PI*2/18,b=a+.35;t([0,.024,2.65],[Math.cos(a)*.65,.025,2.65+Math.sin(a)*.52],[Math.cos(b)*.62,.025,2.65+Math.sin(b)*.51],[.095,.074,.059],39)}}
     if(name.startsWith('road-loop')||['road-wrath','road-collapse','road-rift','road-aftershock'].includes(name)){
      const dense=name==='road-loop-dense'||name==='road-loop-journey',loop=name.startsWith('road-loop'),count=dense?23:loop?11:6;
      const clusters=name==='road-loop-journey'?[14,23,32,42,56,69]:dense?[7,14,19,34,46,58]:[11,24,43];

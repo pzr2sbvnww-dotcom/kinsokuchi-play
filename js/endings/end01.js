@@ -1,4 +1,4 @@
-import {p,line,mio,scene,walk,auto,wait,action,hold,cue,ending} from './steps.js?v=20261218-bond1';
+import {p,line,mio,scene,walk,auto,wait,action,hold,cue,ending} from './steps.js?v=20261218-bond2';
 const north=(name,effect='',mode,extra={})=>scene(name,effect,{reset:false,journey:'north',mio:mode,...extra});
 export const END01=[
  scene('road','',{journey:'north',mio:'waiting'}),p('……北の方へ行った人は、誰も戻ってこなかった。'),p('……帰れたのかもしれない。'),walk(8,'農道を進む'),

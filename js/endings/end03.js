@@ -1,4 +1,4 @@
-import {p,mio,line,scene,walk,wait,action,hold,cue,ending} from './steps.js?v=20261218-bond1';
+import {p,mio,line,scene,walk,wait,action,hold,cue,ending} from './steps.js?v=20261218-bond2';
 const field=(name,effect='',mode)=>scene(name,effect,{reset:false,journey:'field',mio:mode});
 export const END03=[
  field('field','','waiting'),walk(5,'声のする方へ進む'),field('field-mio','','waiting'),p('……あそこに、泣いている人がいる。'),action('声をかける'),field('field-mio','','greet'),line('少女','……あっ！ 人だ……！'),line('少女','ここ、どこなんですか……？ ずっと圏外で……。'),p('この辺りに電波が入る場所があるらしい。'),mio('本当ですか！？ 私も一緒に行っていいですか？'),p('ああ、もちろん。'),mio('……ありがとうございます。美緒っていいます。'),
