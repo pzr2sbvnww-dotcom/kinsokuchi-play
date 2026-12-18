@@ -165,8 +165,7 @@ body.interior-hiding #grain{z-index:33;pointer-events:none}
 #endingHandhold{position:absolute;left:50%;top:58%;width:min(58vw,320px);max-height:24dvh;object-fit:contain;transform:translate(-50%,-50%);filter:brightness(.96) drop-shadow(0 6px 6px #07050499);opacity:1;z-index:2;pointer-events:none}
 #endingFX[data-effect="memory"]{background:#1b1510;overflow:hidden}
 #endingFX[data-effect="memory"] #endingStatic{z-index:1;mix-blend-mode:screen;image-rendering:pixelated}
-#endingMemory{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:sepia(.32) contrast(.94) brightness(.77);animation:memory-dissolve 1.15s ease both;pointer-events:none}
-#endingFX[data-effect="memory"]::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 90px 25px #211609cc;background:repeating-linear-gradient(0deg,#21160f36 0px,#21160f36 1px,transparent 2px,transparent 4px),linear-gradient(0deg,transparent 39%,#b5a99428 42%,#08070535 45%,transparent 51%);background-size:100% 4px,100% 180%;background-position:0 0,0 -110%;animation:memory-tracking 4.6s linear infinite;z-index:2;pointer-events:none}
+#endingMemory{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:sepia(.32) contrast(.94) brightness(.85);opacity:1;pointer-events:none}
+#endingFX[data-effect="memory"]::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 90px 25px #211609cc;background:repeating-linear-gradient(0deg,#21160f28 0px,#21160f28 1px,transparent 2px,transparent 4px),linear-gradient(0deg,transparent 39%,#b5a99428 42%,#08070535 45%,transparent 51%);background-size:100% 4px,100% 180%;background-position:0 0,0 -110%;animation:memory-tracking 4.6s linear infinite;z-index:2;pointer-events:none}
 @keyframes memory-tracking{to{background-position:0 0,0 110%}}
-@keyframes memory-dissolve{from{opacity:0;transform:scale(1.035)}to{opacity:1;transform:scale(1)}}
 @media(prefers-reduced-motion:reduce){#endingHandhold,#endingMemory,#endingFX[data-effect="memory"]::after{animation:none}}
