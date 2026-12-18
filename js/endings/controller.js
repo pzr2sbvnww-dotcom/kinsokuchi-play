@@ -1,7 +1,7 @@
 import {RETURN_SPEED,RETURN_RUN_MULTIPLIER} from '../return-road.js?v=20261217-patrol20';
 import {createProgress} from './progress.js';
-import {ROUTES,JUNCTION} from './routes.js?v=20261218-flow1';
-import {createJourney,advanceJourney,pathCenter,FIELD_BRANCH,NORTH_TRAP,FIELD_TRAP} from './journey.js?v=20261218-flow1';
+import {ROUTES,JUNCTION} from './routes.js?v=20261218-flow2';
+import {createJourney,advanceJourney,pathCenter,FIELD_BRANCH,NORTH_TRAP,FIELD_TRAP} from './journey.js?v=20261218-flow2';
 export const dependencies=['dom','dialogue','player-state','story','audio-system'];
 import {playCue} from './sound.js?v=20261217-yard13';
 export function init(ctx){
@@ -41,7 +41,7 @@ export function init(ctx){
     if(step.reset!==false){P.px=0;P.pz=0;P.yaw=step.yaw||0;P.pitch=step.pitch||0}
     if(step.journey){
      if(journey?.kind!==step.journey)journey=createJourney(step.journey);
-     if(step.mio&&step.mio!==journey.mode){journey.mode=step.mio;journey.pace=0;if(step.mio==='rescue'){const z=step.journey==='north'?NORTH_TRAP:FIELD_TRAP;journey.z=z;journey.x=pathCenter(step.journey,z)+(step.journey==='north'?.12:.05);journey.heading=Math.PI;journey.focus=1.0}else if(step.mio==='rescued'){journey.heading=Math.PI;journey.focus=.8}}
+     if(step.mio&&step.mio!==journey.mode){journey.mode=step.mio;journey.pace=0;if(step.mio==='follow')journey.align=.85;if(step.mio==='rescue'){const z=step.journey==='north'?NORTH_TRAP:FIELD_TRAP;journey.z=z;journey.x=pathCenter(step.journey,z)+(step.journey==='north'?.12:.05);journey.heading=Math.PI;journey.focus=1.0}else if(step.mio==='rescued'){journey.heading=Math.PI;journey.focus=.8}}
      if(scene==='mio-road'||scene==='field-mio')journey.focus=1.0;
      ui.dataset.journey=journey.kind;
     }else{journey=null;delete ui.dataset.journey;fx.dataset.noise='0';staticCanvas.style.opacity='0'}

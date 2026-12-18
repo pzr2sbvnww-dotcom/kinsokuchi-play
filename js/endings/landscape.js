@@ -1,6 +1,6 @@
 import {endingSky} from './sky-palette.js';
-import {createEndingSprites} from './sprites.js?v=20261218-flow1';
-import {NORTH_TRAP,FIELD_TRAP,FIELD_MEET,pathCenter,smooth,landscapeFor} from './journey.js?v=20261218-flow1';
+import {createEndingSprites} from './sprites.js?v=20261218-flow2';
+import {NORTH_TRAP,FIELD_TRAP,FIELD_MEET,pathCenter,smooth,landscapeFor} from './journey.js?v=20261218-flow2';
 // Small, lazy-built scene meshes. The existing renderer owns the GPU program.
 // No original terrain or room buffers are mutated.
 export const dependencies=['renderer','terrain'];

@@ -13,13 +13,16 @@ export function noiseStrength(z,time){
  return Math.min(.32,a*(.035+.285*(a*.55+(1-a*.55)*pulse)));
 }
 export function createJourney(kind){
- return {kind,mode:'waiting',x:kind==='north'?1.12:.66,z:kind==='north'?NORTH_MEET:FIELD_MEET,heading:Math.PI,time:0,pace:0,peak:0,anger:.62,noise:0,playerZ:null,focus:0,rescueBlend:0};
+ return {kind,mode:'waiting',x:kind==='north'?1.12:.66,z:kind==='north'?NORTH_MEET:FIELD_MEET,heading:Math.PI,time:0,pace:0,peak:0,anger:.62,noise:0,playerZ:null,focus:0,align:0,rescueBlend:0};
 }
 export function advanceJourney(j,P,dt,walking){
  const playerDz=j.playerZ===null?0:P.pz-j.playerZ;j.playerZ=P.pz;
  j.rescueBlend+=(Number(j.mode==='rescue')-j.rescueBlend)*(1-Math.exp(-dt*4));
  j.time+=dt;j.peak=Math.max(j.peak,P.pz);j.anger=journeyAnger(j.kind,j.peak);
- j.noise=j.kind==='north'?noiseStrength(j.peak,j.time):0;
+ j.noise=j.kind==='north'?noiseStrength(j.peak,j.time)*(1-.65*j.rescueBlend):0;
+ // Ease back to the direction of travel once the initial encounter ends.
+ // After this brief camera transition the player has full control.
+ if(j.align>0){const target=Math.atan2(pathCenter(j.kind,P.pz+4)-P.px,4),delta=Math.atan2(Math.sin(target-P.yaw),Math.cos(target-P.yaw));const k=1-Math.exp(-dt*8);P.yaw+=delta*k;j.align=Math.max(0,j.align-dt)}
  if(j.focus>0){const yaw=Math.atan2(j.x-P.px,j.z-P.pz),delta=Math.atan2(Math.sin(yaw-P.yaw),Math.cos(yaw-P.yaw));const k=1-Math.exp(-dt*5);P.yaw+=delta*k;P.pitch+=(0-P.pitch)*k;j.focus=Math.max(0,j.focus-dt)}
  if(j.mode!=='follow'){j.pace=0;return}
  const targetZ=P.pz+2.8,targetX=pathCenter(j.kind,targetZ)+(j.kind==='north'?.46:.05);
