@@ -1,11 +1,11 @@
-import {p,n,s,line,scene,walk,auto,wait,action,hold,cue,ending} from './steps.js';
+import {p,n,s,line,scene,walk,auto,wait,action,hold,survey,cue,ending} from './steps.js?v=20261218-art3';
 import {INTRO,ACTS} from './sacred-dialogue.js';
 const canonical=ACTS.flatMap(act=>act.map(([name,text])=>line(name,text)));
 export const END06=[
  scene('house-empty','silent'),walk(2,'古民家に戻る'),scene('house-empty','silent'),...INTRO.slice(0,2).map(n),action('押し入れに身を隠す'),scene('black','black'),...INTRO.slice(2).map(n),cue('door'),cue('step'),wait(1.5),s('……戻ったぞ。'),n('宗明の声だった。'),n('私は安堵し、押し入れから出た。'),scene('house','silent'),...canonical.slice(3),
  // Eighth act: no divine figure or eyes.
  scene('black','black'),n('私は宗明の後についていった。'),n('どれほど歩いただろう。'),n('やがて、深い森の中へと足を踏み入れた。'),
- scene('forest'),auto(3),s('……ここから先は、神の御座す場所だ。'),s('決して余計なことはせず、私の後について参れ。'),p('……はい。'),auto(2),scene('tree'),auto(1.8),p('……血……？'),s('……ここに座れ。'),action('膝をつく'),scene('tree','kneel',{reset:false}),p('…………。'),
+ scene('forest'),walk(5,'宗明の後についていく'),s('……ここから先は、神の御座す場所だ。'),s('決して余計なことはせず、私の後について参れ。'),p('……はい。'),walk(6,'宗明の後についていく'),scene('tree'),walk(2.5,'御神木の方へ'),survey([{x:.65,z:5,hint:'根元に残る痕跡を確かめる'},{x:0,z:10,hint:'御神木を仰ぐ'}]),p('……血……？'),s('……ここに座れ。'),action('膝をつく'),scene('tree','kneel',{reset:false}),p('…………。'),
  // Ninth act: replace the petition with an apology, without a success signal.
  hold('祈る',6,[['主人公','……お願いします。'],['主人公','元の世界に帰してください……。'],['主人公','……どうか、お願いします……。']]),cue('rumble'),
  scene('black','black'),s('親が子を看取り、子が親を看取る。'),s('私は村人たちに、神の土地を耕すことを許した。'),s('千年近く経った今も、あの者たちは飢え続けておる。'),s('だが、私には謝罪をやめる理由も、資格もない。'),p('…………。'),cue('rumble'),wait(2.5),
