@@ -27,13 +27,13 @@ jobs:
           node --input-type=commonjs <<'JS'
           const {chromium}=require('playwright'), assert=require('node:assert/strict');
           (async()=>{
-            let marker='';for(let i=0;i<36;i++){try{marker=(await (await fetch(process.env.GAME_URL+'version.txt?verify=72389f0e2ea1-'+i)).text()).trim();if(marker==='72389f0e2ea15f0939fe1bdb3e0ddeee22221b4d')break}catch{}await new Promise(r=>setTimeout(r,10000))}assert.equal(marker,'72389f0e2ea15f0939fe1bdb3e0ddeee22221b4d');
+            let marker='';for(let i=0;i<36;i++){try{marker=(await (await fetch(process.env.GAME_URL+'version.txt?verify=3bc1b1d2bcdf-'+i)).text()).trim();if(marker==='3bc1b1d2bcdf3cdb6c7e84bc40cf7003909f9279')break}catch{}await new Promise(r=>setTimeout(r,10000))}assert.equal(marker,'3bc1b1d2bcdf3cdb6c7e84bc40cf7003909f9279');
             const browser=await chromium.launch({headless:true,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
             try{
               const errors=[],test=process.env.TEST_CASE;
               const context=await browser.newContext({viewport:{width:320,height:568},hasTouch:true});
               context.setDefaultTimeout(90000);context.setDefaultNavigationTimeout(90000);
-              let page;async function fresh(){if(page)await page.close();page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400&&!r.url().endsWith('favicon.ico'))errors.push(r.status()+' '+r.url())});await page.goto(process.env.GAME_URL+(test==='startup'?'?verify=art3-72389f0e2ea1':'?dev=1&verify=art3-72389f0e2ea1'),{waitUntil:'domcontentloaded'});await page.locator('#start').waitFor()}
+              let page;async function fresh(){if(page)await page.close();page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400&&!r.url().endsWith('favicon.ico'))errors.push(r.status()+' '+r.url())});await page.goto(process.env.GAME_URL+(test==='startup'?'?verify=art4-3bc1b1d2bcdf':'?dev=1&verify=art4-3bc1b1d2bcdf'),{waitUntil:'domcontentloaded'});await page.locator('#start').waitFor()}
               await context.addInitScript(()=>{
                 let q=[],t=0,i=0,render=true;
                 const p=WebGLRenderingContext.prototype,locations=new WeakMap(),oldLocation=p.getUniformLocation,oldUniform=p.uniform1f;
@@ -96,7 +96,7 @@ jobs:
               }
               if(test==='endings'){
                 let sprintVerified=false;const visualChecks=new Set();
-                const sizes=await page.evaluate(async()=>Promise.all(['mio-front','mio-back','scarecrow-front','scarecrow-back','mio-rift-front','mio-paddy-front','materials','props','sky-clouds','shrine-eye','soumei-back'].map(async name=>{const im=new Image();im.src='images/endings/'+name+'.webp?v=20261218-art3';await im.decode();return [im.naturalWidth,im.naturalHeight]})));assert.ok(sizes.every(([w,h])=>w>200&&h>200));console.log('PASS all eleven character and landscape assets decode');
+                const sizes=await page.evaluate(async()=>Promise.all(['mio-front','mio-back','scarecrow-front','scarecrow-back','mio-rift-front','mio-paddy-front','materials','props','sky-clouds','shrine-eye','soumei-back','villager-fallen-front','villager-crouch-front'].map(async name=>{const im=new Image();im.src='images/endings/'+name+'.webp?v=20261218-art4';await im.decode();return [im.naturalWidth,im.naturalHeight]})));assert.ok(sizes.every(([w,h])=>w>200&&h>200));console.log('PASS all thirteen character and landscape assets decode');
                 await click('[data-ending-checkpoint="junction"]');await frames(1);
                 const pick=id=>'[data-ending-choice="'+id+'"]',step=()=>$('#endingUI').getAttribute('data-step');
                 assert.equal(await $(pick('06')).isDisabled(),true);
