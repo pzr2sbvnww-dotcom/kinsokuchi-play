@@ -1,5 +1,5 @@
 import {endingSky} from './sky-palette.js';
-import {createEndingSprites} from './sprites.js?v=20261218-bond2';
+import {createEndingSprites} from './sprites.js?v=20261218-memory3';
 import {NORTH_TRAP,FIELD_TRAP,FIELD_MEET,pathCenter,smooth,landscapeFor} from './journey.js?v=20261218-bond2';
 // Small, lazy-built scene meshes. The existing renderer owns the GPU program.
 // No original terrain or room buffers are mutated.
@@ -25,6 +25,7 @@ export function init(ctx){
   }
   function crossCard(x,y,z,w,h,k,angle=0){card(x,y,z,w,h,k,angle);card(x,y,z,w,h,k,angle+Math.PI*.5)}
   function actor(x,z,type='mio',lying=false){
+   if(type.startsWith('villager-withered')){if(sprites.ready(type)){actors.push({x,z,type,h:.49,heading:Math.PI});return}type='villager';lying=true}
    if((type==='villager'&&lying)||type==='villager-crouch'){const v=type==='villager-crouch'?'villager-crouch':'villager-fallen';if(sprites.ready(v)){actors.push({x,z,type:v,h:v==='villager-crouch'?.93:.49,heading:Math.PI});return}type='villager';lying=true}
    if(type.startsWith('mio-')&&sprites.ready(type)){actors.push({x,z,type,h:type==='mio-rift'?1.30:1.48,heading:Math.PI,y:type==='mio-rift'?-.04:-.17});return}
    if(type.startsWith('mio-'))type='mio';
@@ -152,7 +153,7 @@ export function init(ctx){
    for(let i=0;i<6;i++){const a=i*Math.PI/3;t([Math.cos(a)*1.8,2.2,10+Math.sin(a)*1.8],[Math.cos(a)*2.1,1.5,10+Math.sin(a)*2.1],[Math.cos(a+.2)*2,2.1,10+Math.sin(a+.2)*2],[.72,.70,.59],8)}
    for(let i=0;i<17;i++){let x=(rand()-.5)*5,z=5+rand()*3;orb(x,.01,z,.3,.02,.2,[.14,.035,.023],8)}if(name==='tree-blood')orb(.65,.025,5,1.15,.025,.72,[.29,.026,.021],8)}if(name.startsWith('tree')&&name!=='tree-blood')actor(.6,5.8,'soumei');if(name==='forest'&&!sprites.ready('soumei'))actor(.6,18,'soumei')}
    else if(name.startsWith('village')){ground([.36,.29,.21],31);road(1.1,31);rice(true);
-   for(let i=0;i<280;i++){const x=(i%2?-1:1)*(1.4+rand()*9),z=rand()*58;const col=[.12,.085,.05];t([x,.003,z],[x+.08,.004,z+.64],[x+.18,.003,z+.25],col,8)}for(let i=0;i<8;i++){villageHut((i%2?-1:1)*(4+rand()*3),8+i*5,.85+rand()*.34);actor((rand()-.5)*5,4+i*3,'villager',true)}actor(-2.5,8.5,'villager-crouch');tube(2.1,.01,8,.23,.12,[.27,.18,.11],.28,33);orb(2.1,.12,8,.21,.035,.21,[.04,.026,.018],8)}
+   for(let i=0;i<280;i++){const x=(i%2?-1:1)*(1.4+rand()*9),z=rand()*58;const col=[.12,.085,.05];t([x,.003,z],[x+.08,.004,z+.64],[x+.18,.003,z+.25],col,8)}for(let i=0;i<8;i++){villageHut((i%2?-1:1)*(4+rand()*3),8+i*5,.85+rand()*.34);actor((i%2?-1:1)*(i<2?1.15+i*.3:1.65+rand()*.65),4.2+i*2.6,'villager-withered-'+['a','b','c','d'][i%4],true)}actor(-2.2,5.5,'villager-withered-c',true);actor(2.3,7.5,'villager-withered-d',true);tube(2.1,.01,8,.23,.12,[.27,.18,.11],.28,33);orb(2.1,.12,8,.21,.035,.21,[.04,.026,.018],8)}
    else if(name.startsWith('shrine')){ground(dirt,37);road(1.1,36);torii(7);shrineHall(18);jizo(-2.2,9);for(let i=0;i<30;i++)jizo((i%2?-1:1)*(1.85+rand()*2.5),3+i*.85);forest();if(name==='shrine-statue')jizo(0,3.5)}
    else{ground(name.startsWith('field')?[.095,.18,.22]:grass,name.startsWith('field')?39:32);road(name.startsWith('field')?.48:1.4,name.startsWith('field')?32:30);rice();let prev=null;for(let z=8;z<(north||field?extent:80);z+=15){const p=pole(center(z)+1.85,z,north?Math.sin(z*.74)*2.35*smooth(75,280,z):warped?Math.sin(z*.74)*(.4+Math.min(z*.03,1.1)):0);if(prev)wires(prev,p);prev=p}
     // One mesh for every phase of the walk. The geometry is ordered in space,
@@ -217,7 +218,7 @@ export function init(ctx){
    gl.uniform1f(materialUniform.endingDay,0);gl.uniform1f(materialUniform.endingRoom,0);ctx['farmhouse-interior'].draw(1);
    if(name==='house')ctx['farmhouse-interior'].drawPriest({x:pos.px,z:pos.pz,yaw:pos.yaw,pitch:pos.pitch,lamp:true});
    guideZ=null;return;
-  }const meshName=journey?landscapeFor(journey.kind):name==='road-loop'||name==='road-loop-dense'?'road-loop-journey':name;const key=['mio','scarecrow','mio-rift','mio-paddy','mio-mud','mio-cry','soumei','villager-fallen','villager-crouch'].map(x=>Number(sprites.ready(x))).join('')+Number(textures.props.ready);let m=cache.get(meshName);if(!m||m.key!==key){if(m)gl.deleteBuffer(m.buf);m=build(meshName);m.key=key;cache.set(meshName,m)}
+  }const meshName=journey?landscapeFor(journey.kind):name==='road-loop'||name==='road-loop-dense'?'road-loop-journey':name;const key=['mio','scarecrow','mio-rift','mio-paddy','mio-mud','mio-cry','soumei','villager-fallen','villager-crouch','villager-withered-a','villager-withered-b','villager-withered-c','villager-withered-d'].map(x=>Number(sprites.ready(x))).join('')+Number(textures.props.ready);let m=cache.get(meshName);if(!m||m.key!==key){if(m)gl.deleteBuffer(m.buf);m=build(meshName);m.key=key;cache.set(meshName,m)}
   const sky=endingSky(name);if(journey)sky.anger=journey.anger;
   const room=name.startsWith('room')||name.startsWith('house'),day=name.startsWith('village'),forest=name.startsWith('forest')||name.startsWith('tree'),warp=effect==='rift'||effect==='quake';
   const rescue=['road-collapse','road-rift','field-mio-grab'].includes(name),rescueBlend=journey?(journey.rescueBlend||0):rescue?1:0;const eyeY=effect==='submerged'?.35:effect==='kneel'?.85:1.65-.23*rescueBlend;
@@ -242,7 +243,8 @@ export function init(ctx){
    return {...o,x:o.x+(targetX-o.x)*progress,z:o.z+(targetZ-o.z)*progress,heading:Math.atan2(P.px-o.x,P.pz-o.z)};
   }):m.actors;
   // Draw the near companion last (shader anchor is used by scene regression tests).
-  sprites.draw(actors.concat(enemy,guide,companion),P,{yaw,pitch,eyeY,day});
+  const visibleActors=day?actors.map((o,i)=>o.type.startsWith('villager-withered')?{...o,h:o.h*(1+.022*Math.sin(tick*2.4+i*1.7))}:o):actors;
+  sprites.draw(visibleActors.concat(enemy,guide,companion),P,{yaw,pitch,eyeY,day});
  }
  return Object.freeze({draw});
 }

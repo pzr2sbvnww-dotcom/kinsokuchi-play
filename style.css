@@ -169,3 +169,6 @@ body.interior-hiding #grain{z-index:33;pointer-events:none}
 #endingFX[data-effect="memory"]::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 90px 25px #211609cc;background:repeating-linear-gradient(0deg,#21160f28 0px,#21160f28 1px,transparent 2px,transparent 4px),linear-gradient(0deg,transparent 39%,#b5a99428 42%,#08070535 45%,transparent 51%);background-size:100% 4px,100% 180%;background-position:0 0,0 -110%;animation:memory-tracking 4.6s linear infinite;z-index:2;pointer-events:none}
 @keyframes memory-tracking{to{background-position:0 0,0 110%}}
 @media(prefers-reduced-motion:reduce){#endingHandhold,#endingMemory,#endingFX[data-effect="memory"]::after{animation:none}}
+
+/* Prayer and rescue holds must not scroll the page or lose the pointer to the log. */
+#endingUI[data-step="hold"] #endingOptions button{touch-action:none;user-select:none;-webkit-user-select:none}

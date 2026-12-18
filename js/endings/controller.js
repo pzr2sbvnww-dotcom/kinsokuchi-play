@@ -1,6 +1,6 @@
 import {RETURN_SPEED,RETURN_RUN_MULTIPLIER} from '../return-road.js?v=20261217-patrol20';
 import {createProgress} from './progress.js';
-import {ROUTES,JUNCTION} from './routes.js?v=20261218-memory2';
+import {ROUTES,JUNCTION} from './routes.js?v=20261218-memory3';
 import {createJourney,advanceJourney,pathCenter,FIELD_BRANCH,NORTH_TRAP,FIELD_TRAP,beginPursuit,startPursuit,restartPursuit,chaseCaught} from './journey.js?v=20261218-bond2';
 export const dependencies=['dom','dialogue','player-state','story','audio-system'];
 import {playCue} from './sound.js?v=20261217-yard13';
@@ -9,7 +9,9 @@ export function init(ctx){
  const ui=$('endingUI'), buttons=$('endingOptions'), title=$('endingTitle'), detail=$('endingDetail'), fx=$('endingFX');
  let storage;try{storage=globalThis.localStorage}catch{}
  const progress=createProgress(storage);
- let shedKnocked=false;let phase='idle',queue=[],at=0,current=null,elapsed=0,held=false,scene='road',effect='',lineAt=0,moved=0,stepStartZ=0,journey=null,photo='',retrying=false;
+ const HOLD_LOG_SECONDS=3.5;
+ let holdStarted=false;
+ let shedKnocked=false;let phase='idle',queue=[],at=0,current=null,elapsed=0,held=false,scene='road',effect='',moved=0,stepStartZ=0,journey=null,photo='',retrying=false;
  const staticCanvas=document.createElement('canvas');staticCanvas.id='endingStatic';staticCanvas.width=320;staticCanvas.height=540;const staticCtx=staticCanvas.getContext?.('2d');const staticPixels=staticCtx?.createImageData?.(320,540);let staticClock=0,staticSeed=881,memoryClock=0;
  const handImg=document.createElement('img');handImg.id='endingHandhold';handImg.src='images/endings/hand-hold.webp?v=20261218-bond2';handImg.alt='';
  const photoImg=document.createElement('img');photoImg.id='endingMemory';photoImg.alt='';
@@ -21,7 +23,7 @@ export function init(ctx){
   const pixels=staticPixels.data,w=staticCanvas.width,h=staticCanvas.height;for(let y=0;y<h;y++){const band=memory?((y+Math.floor(memoryClock*90))%97<3?62:0):((y+Math.floor((journey?.time||0)*16))%133<2?30:0);for(let x=0;x<w;x++){staticSeed=(Math.imul(staticSeed,1664525)+1013904223)>>>0;const i=(y*w+x)*4,v=Math.min(255,(staticSeed>>>24)+band);pixels[i]=pixels[i+1]=pixels[i+2]=v;pixels[i+3]=255}}staticCtx.putImageData(staticPixels,0,0)
  }
  function setEffect(value){effect=value;fx.dataset.effect=value;
-  fx.replaceChildren();if(value!=='memory'){memoryClock=0;fx.dataset.memoryNoise='0.000'}if(journey?.kind==='north')fx.appendChild(staticCanvas);if(journey?.hand&&value!=='black'&&value!=='closed'){fx.appendChild(handImg)}if(value==='memory'&&photo){photoImg.src='images/endings/'+photo+'.webp?v=20261218-memory2';fx.appendChild(photoImg);fx.appendChild(staticCanvas);staticCanvas.style.opacity='.14';fx.dataset.memoryNoise='0.140'}if(value==='eyes'){
+  fx.replaceChildren();if(value!=='memory'){memoryClock=0;fx.dataset.memoryNoise='0.000'}if(journey?.kind==='north')fx.appendChild(staticCanvas);if(journey?.hand&&value!=='black'&&value!=='closed'){fx.appendChild(handImg)}if(value==='memory'&&photo){photoImg.src='images/endings/'+photo+'.webp?v=20261218-memory3';fx.appendChild(photoImg);fx.appendChild(staticCanvas);staticCanvas.style.opacity='.14';fx.dataset.memoryNoise='0.140'}if(value==='eyes'){
    const eyes=[[50,10,33,-8],[13,19,23,9],[85,23,29,-7],[30,35,14,12],[69,34,20,-11],[94,5,16,6],[6,3,12,0],[49,45,10,-4],[77,49,8,8]];
    for(let i=0;i<eyes.length;i++){const [x,y,w,r]=eyes[i],el=document.createElement('span');el.className='ending-eye';el.setAttribute?.('aria-hidden','true');Object.assign(el.style,{left:x+'%',top:y+'%',width:w+'vw',transform:'translate(-50%,-50%) rotate('+r+'deg)',animationDelay:(i*.67)+'s',animationDuration:(5.2+i*.43)+'s'});fx.appendChild(el)}
   }
@@ -42,7 +44,7 @@ export function init(ctx){
  }
  function introduce({preservePose=false}={}){reset();phase='introduction';scene=preservePose?'yard':'junction';lock(true);const thoughts=['…………。','……待てよ。','あの日記……。','ここから出ようとした人たちがいたんだ。','……何か、手掛かりになるかもしれない。','もう一度、思い出してみよう……。'];let i=0;function advance(){if(i>=thoughts.length){open({preservePose});return}dialogue.show(thoughts[i++],{name:'主人公',onAdvance:advance})}advance()}
  function start(id,{test=false,preservePose=false}={}){if(!ROUTES[id]||(id==='06'&&!test&&!progress.unlocked))return false;phase='route';queue=[...ROUTES[id]];at=0;if(!preservePose){journey=null;P.yaw=0;P.pitch=0;P.px=0;P.pz=id==='03'?FIELD_BRANCH:0;}fx.style.display='block';next();return true}
- function next(){dialogue.clear();clearUI();held=false;elapsed=0;lineAt=0;moved=0;stepStartZ=P.pz;retrying=false;current=queue[at++];if(!current){open();return}const step=current;ui.dataset.step=step.type;ui.dataset.scene=scene;lock(true);
+ function next(){dialogue.clear();clearUI();held=false;elapsed=0;holdStarted=false;moved=0;stepStartZ=P.pz;retrying=false;current=queue[at++];if(!current){open();return}const step=current;ui.dataset.step=step.type;ui.dataset.scene=scene;lock(true);
   switch(step.type){
    case 'scene':{
     scene=step.name;ui.dataset.scene=scene;photo=step.photo||'';if(photo)fx.dataset.photo=photo;else delete fx.dataset.photo;
@@ -91,22 +93,27 @@ export function init(ctx){
    if(moved>=step.seconds-1e-8){next();walking=false}
   }else if(step.type==='auto'){P.pz+=dt*step.speed;elapsed+=dt;walking=true;if(elapsed>=step.seconds)next()}else if(step.type==='wait'){elapsed+=dt;if(elapsed>=step.seconds)next()}
   else if(step.type==='hold'){
-   // The hold itself keeps its real-time duration. At completion the player
-   // can release; any spoken lines still need their individual taps.
-   if(elapsed>=step.seconds){if(!dialogue.pending)next()}
-   else if(held){
-    if(elapsed===0)setEffect(step.effect);elapsed=Math.min(step.seconds,elapsed+dt);
-    while(lineAt<step.lines.length&&elapsed>=lineAt*step.seconds/Math.max(1,step.lines.length)){const [name,text]=step.lines[lineAt++];dialogue.show(text,{name})}
-    if(elapsed>=step.seconds){if(!dialogue.pending)next();else clearUI();}
-   }else if(elapsed>0){if(step.feedback==='grip')elapsed=Math.max(0,elapsed-dt*.7);else{elapsed=0;setEffect('')}}
-   if(current===step&&step.feedback==='grip'){const pct=Math.round(elapsed/step.seconds*100);ui.dataset.grip=String(pct);detail.textContent=(held?'手を握りしめる…':'手が滑っていく…')+'  '+pct+'%';}
+   const duration=Math.max(step.seconds,step.lines.length*HOLD_LOG_SECONDS);
+   if(held){
+    if(!holdStarted){
+     holdStarted=true;setEffect(step.effect);
+     for(const [name,text] of step.lines)dialogue.show(text,{name,autoSeconds:HOLD_LOG_SECONDS});
+    }
+    elapsed=Math.min(duration,elapsed+dt);
+    dialogue.update(dt);
+    if(elapsed>=duration-1e-8&&!dialogue.pending)next();
+   }else if(elapsed>0&&step.feedback==='grip')elapsed=Math.max(0,elapsed-dt*.7);
+   // Closed eyes remain closed after release, including while the user resumes
+   // holding; timed lines pause with the hold and can never be skipped by tap.
+   if(current===step&&step.feedback==='grip'){const pct=Math.round(elapsed/duration*100);ui.dataset.grip=String(pct);detail.textContent=(held?'手を握りしめる…':'手が滑っていく…')+'  '+pct+'%';}
+
   }
   if(journey&&!retrying)advanceJourney(journey,P,dt,walking);
   if(step.chase&&journey&&current===step&&!retrying&&chaseCaught(journey,P)){
    retrying=true;lock(true);setEffect('black');panel('追いつかれた。','', [{label:'もう一度逃げる',run:()=>{retrying=false;restartPursuit(journey,P,stepStartZ);moved=0;lock(false);setEffect('');panel('',step.hint,[]);ui.style.pointerEvents='none'}}]);walking=false;
   }
   updateStatic(dt);
-  dialogue.update(dt);
+  if(step.type!=='hold')dialogue.update(dt);
   audio.ksTick({live:!['black','closed','eyes','silent','quake','submerged'].includes(effect)&&scene!=='black'&&!scene.startsWith('room'),moving:walking,fast:walking&&fast,chasing:!!(journey?.enemy&&['running','rescue'].includes(journey.enemy.phase)&&!retrying),inside:scene.startsWith('house'),modal:!walking,holding:false},dt);
  }
  return Object.freeze({open,introduce,start,reset,update,get active(){return phase!=='idle'},get phase(){return phase},get scene(){return scene},get journey(){return journey},get effect(){return effect},get step(){return current?.type||''},get count(){return progress.count},get unlocked(){return progress.unlocked}});

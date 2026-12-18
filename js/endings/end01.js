@@ -12,7 +12,7 @@ export const END01=[
  north('road-wrath','','follow'),mio('……ねえ。空の色……変じゃないですか？'),p('……ああ。少しずつ、何かおかしくなってる。'),mio('……でも、あなたとなら……。'),p('大丈夫。前だけ見ていこう。'),walk(16,'農道を進む'),
  mio('帰ったら、ちゃんとお礼を言いたいんです。名前、聞いてもいいですか？'),p('……帰ったらね。まずはここを出よう。'),mio('ふふ……じゃあ、絶対ですよ。'),walk(14,'美緒と一緒に進む'),
  north('road-pursuit','','follow',{pursuit:true}),cue('step'),line('徘徊者','……おーい……。'),mio('……え？　後ろ……誰か……！'),p('……走れ！！'),{type:'walk',seconds:28,hint:'逃げろ！！',chase:true},
- north('road-collapse','quake','rescue',{hand:false}),cue('rumble'),wait(.8),mio('……っ！！　いやっ！！'),north('road-rift','quake','rescue'),hold('美緒の手を掴む',6,[],'quake',{feedback:'grip'}),mio('お願い……！　置いていかないで……！'),p('……くそっ、抜けない……！'),
+ north('road-collapse','quake','rescue',{hand:false}),cue('rumble'),wait(.8),mio('……っ！！　いやっ！！'),north('road-rift','quake','rescue'),hold('美緒の手を掴む',6,[['美緒','お願い……！　置いていかないで……！'],['主人公','……くそっ、抜けない……！']],'quake',{feedback:'grip'}),
  north('road-threat','quake','rescue',{focus:'enemy'}),wait(1),line('徘徊者','……見つけた。'),p('……っ、すぐ後ろに……！'),north('road-rift','quake','rescue',{focus:'mio'}),wait(1),mio('一緒に帰るって……言ったじゃないですか……！'),p('……ごめん……。'),wait(2.5),action('手を放して逃げる'),
  north('road-aftershock','rift','gone',{hand:false}),walk(9,'逃げる'),wait(1.2),
  p('……仕方なかったんだ。'),p('……戻ってたら、俺も……。'),scene('black','black'),wait(2),scene('road-loop'),p('美緒……？ どこにいるんだ……？'),walk(10,'農道を進む'),scene('road-loop-dense','',{reset:false}),p('……小屋が、増えてる……？'),{type:'walk',seconds:13,hint:'進む／小屋を調べる',shed:true},scene('black','black'),wait(1.2),scene('road-lost'),p('……誰か、いないのか……？'),p('おーい……。'),p('……寂しいよ……。'),scene('road-stranger'),auto(2),scene('black','black'),wait(1.8),
