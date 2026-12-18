@@ -1,17 +1,20 @@
 import {endingSky} from './sky-palette.js';
 import {createEndingSprites} from './sprites.js?v=20261218-memory3';
-import {NORTH_TRAP,FIELD_TRAP,FIELD_MEET,pathCenter,smooth,landscapeFor} from './journey.js?v=20261218-bond2';
+import {NORTH_TRAP,FIELD_TRAP,FIELD_MEET,pathCenter,smooth,landscapeFor,activeRifts,encroachedScarecrow,LOOP_SHED} from './journey.js?v=20261218-rift1';
+import {createRiftVisual} from './rift-visual.js?v=20261218-rift1';
 // Small, lazy-built scene meshes. The existing renderer owns the GPU program.
 // No original terrain or room buffers are mutated.
 export const dependencies=['renderer','terrain','farmhouse-interior'];
 export function init(ctx){
- const R=ctx.renderer,{gl,program,c}=R,U=ctx.terrain.U,cache=new Map(),sprites=createEndingSprites(R);let guideZ=null,guideGait=0;
+ const R=ctx.renderer,{gl,program,c}=R,U=ctx.terrain.U,cache=new Map(),sprites=createEndingSprites(R),riftVisual=createRiftVisual(R);let guideZ=null,guideGait=0;
  const dirt=[.22,.18,.13],wood=[.23,.17,.11],stone=[.37,.39,.36], grass=[.16,.24,.12];
  const textures={};for(const name of ['materials','props']){
   const asset={texture:gl.createTexture(),ready:false};textures[name]=asset;
   const img=new Image();img.onload=()=>{gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,asset.texture);const pot=document.createElement('canvas');pot.width=pot.height=name==='materials'?2048:1024;pot.getContext('2d').drawImage(img,0,0,pot.width,pot.height);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,pot);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);for(const p of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,p,gl.CLAMP_TO_EDGE);asset.ready=true};img.src='images/endings/'+name+'.webp?v=20261218-art4';
  }
- const materialUniform=Object.fromEntries(['endingMaterials','endingProps','endingMaterialsReady','endingPropsReady','endingTime','endingDay','endingRoom'].map(k=>[k,gl.getUniformLocation(program,k)]));
+ const eyeTexture={texture:gl.createTexture(),ready:false},eyeImage=new Image();
+ eyeImage.onload=()=>{gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,eyeTexture.texture);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,eyeImage);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);for(const p of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,p,gl.CLAMP_TO_EDGE);eyeTexture.ready=true};eyeImage.src='images/endings/shrine-eye.webp?v=20261218-art4';
+ const materialUniform=Object.fromEntries(['endingMaterials','endingProps','endingMaterialsReady','endingPropsReady','endingTime','endingDay','endingRoom','endingEye','endingEyeReady'].map(k=>[k,gl.getUniformLocation(program,k)]));
  function build(name){
   const north=name==='road-journey',field=name==='field-journey',extent=north?350:field?128:100;
   const old=R.arr;R.arr=[];const actors=[];let seed=1983;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
@@ -78,7 +81,7 @@ export function init(ctx){
     q(p,r,[r[0],r[1]-.023,r[2]],[p[0],p[1]-.023,p[2]],[.055,.038,.036],8)
    }}
   function hut(x,z,modern=false){let col=modern?[.56,.52,.48]:wood;box(x,0,z,3,2.1,3,col,modern?34:33);t([x-1.75,2.1,z-1.75],[x+1.75,2.1,z-1.75],[x,3.2,z-1.75],wood);q([x-1.75,2.1,z-1.75],[x,3.2,z-1.75],[x,3.2,z+1.75],[x-1.75,2.1,z+1.75 ],[.15,.15,.14],35);q([x,3.2,z-1.75],[x+1.75,2.1,z-1.75],[x+1.75,2.1,z+1.75],[x,3.2,z+1.75 ],[.15,.15,.14],35);box(x,0,z-1.51,.65,1.5,.04,[.07,.06,.04]);if(modern)box(x-.86,1,z-1.54,.6,.57,.02,[.91,.72,.35],8)}
-  function minka(x,z,angle,scale=1){
+  function minka(x,z,angle,scale=1,haunted=false){
    const ca=Math.cos(angle),sa=Math.sin(angle),point=(a,b,c)=>[x+(a*ca+c*sa)*scale,b*scale,z+(c*ca-a*sa)*scale];
    const face=(a,b,c,d,col,k=4)=>q(point(...a),point(...b),point(...c),point(...d),col,k);
    function block(a,b,c,w,h,d,col,k=4){const l=a-w/2,r=a+w/2,f=c-d/2,g=c+d/2,y=b+h;
@@ -89,7 +92,27 @@ export function init(ctx){
    for(const a of [-2.12,-.9,.9,2.12])block(a,0,-1.66,.12,2.14,.12,beam,33);
    for(const a of [-1.72,-.66,0,.66,1.72])block(a,2.2,-1.56,.10,1.48,.12,beam,33);
    block(0,.06,-1.68,.92,1.72,.07,[.055,.044,.036]);
-   for(const y of [.82,2.62])for(const a of [-1.09,1.09]){block(a,y,-1.69,.66,.54,.08,[.07,.065,.056]);for(let j=-1;j<=1;j++)block(a+j*.19,y,-1.745,.04,.54,.04,beam)}
+   for(const y of [.82,2.62])for(const a of [-1.09,1.09]){
+    if(!haunted){block(a,y,-1.69,.66,.54,.08,[.07,.065,.056]);for(let j=-1;j<=1;j++)block(a+j*.19,y,-1.745,.04,.54,.04,beam);continue}
+    // Every front/rear window is a recessed black aperture with the same
+    // photographic eye as the shrine. Side walls have their own eyes.
+    const d=y>2?1.58:1.69,w=.77,h=.54;
+    for(const sign of [-1,1]){
+     const f=sign*d,outer=sign*(d+.055),inside=sign*(d+.035);
+     face([a-w/2,y,f],[a+w/2,y,f],[a+w/2,y+h,f],[a-w/2,y+h,f],[.014,.009,.010],8);
+     face([a-w*.48,y+.135,inside],[a+w*.48,y+.135,inside],[a+w*.48,y+.395,inside],[a-w*.48,y+.395,inside],[.23,.19,.17],46);
+     for(const yy of [y,y+h-.06])block(a,yy,outer,w,.06,.045,beam,33);
+     for(const xx of [a-w/2,a+w/2])block(xx,y,outer,.05,h,.045,beam,33);
+    }
+   }
+   if(haunted)for(const y of [.82,2.62])for(const sign of [-1,1])for(const zz of [-.64,.64]){
+    const xx=sign*(y>2?1.85:2.29),w=.76,h=.53;
+    face([xx,y,zz-w/2],[xx,y,zz+w/2],[xx,y+h,zz+w/2],[xx,y+h,zz-w/2],[.012,.009,.010],8);
+    const inside=xx+sign*.025;
+    face([inside,y+.13,zz-w*.48],[inside,y+.13,zz+w*.48],[inside,y+.39,zz+w*.48],[inside,y+.39,zz-w*.48],[.23,.19,.17],46);
+    for(const yy of [y,y+h-.06])block(xx,yy,zz,.045,.06,w,beam,33);
+    for(const zframe of [zz-w/2,zz+w/2])block(xx,y,zframe,.045,h,.05,beam,33);
+   }
    for(let side of [-1,1]){
     const e=2.22*side;
     face([0,4.55,-1.92],[e,3.71,-1.92],[e,3.71,1.92],[0,4.55,1.92],tiles,35);
@@ -167,11 +190,6 @@ export function init(ctx){
       const num=1+Math.floor(a*3.5);for(let j=0;j<num;j++){const zz=z+(rand()-.5)*10,xx=center(zz)+(rand()<.5?-1:1)*(1.9+rand()*6.8);scarecrow(xx,zz,1.45+rand()*.48,rand()*Math.PI*2)}
      }}
      for(let z=105;z<329;z+=7.8){const a=smooth(100,285,z),side=Math.sin(z*1.7)>0?1:-1;scarecrow(center(z)+side*(2.2+rand()*4.0),z+rand()*2,1.5+rand()*.3,Math.PI*(1-a)+rand()*a*6.28)}
-     function voidPool(z,rx,rz){const cx=center(z);for(let i=0;i<100;i++){const a=i*Math.PI*2/100,b=(i+1)*Math.PI*2/100,edge=t=>1+.13*Math.sin(t*5+z)+.09*Math.sin(t*11+z);
-       const p=[cx+Math.cos(a)*rx*edge(a),.033,z+Math.sin(a)*rz*edge(a)],v=[cx+Math.cos(b)*rx*edge(b),.033,z+Math.sin(b)*rz*edge(b)];
-       t([cx,.034,z],p,v,[.013,.006,.022],45);
-      }}
-     voidPool(218,.28,1.0);voidPool(245,.42,1.75);voidPool(264,.65,2.2);voidPool(NORTH_TRAP,1.8,4.7);voidPool(297,1.2,3.2);
      for(let i=0;i<12;i++){const a=i*Math.PI*2/12,z=NORTH_TRAP+Math.sin(a)*8.8;scarecrow(center(z)+Math.cos(a)*5.7,z,1.65+rand()*.3,a+Math.PI)}
 
     }
@@ -193,11 +211,12 @@ export function init(ctx){
     if(name==='field-mio-grab'||name==='field-player-grab'||name==='field-underwater'){for(let i=0;i<18;i++){const a=i*Math.PI*2/18,b=a+.35;t([0,.024,2.65],[Math.cos(a)*.65,.025,2.65+Math.sin(a)*.52],[Math.cos(b)*.62,.025,2.65+Math.sin(b)*.51],[.095,.074,.059],39)}}
     if(name.startsWith('road-loop')||['road-wrath','road-collapse','road-rift','road-aftershock'].includes(name)){
      const dense=name==='road-loop-dense'||name==='road-loop-journey',loop=name.startsWith('road-loop'),count=dense?23:loop?11:6;
+     if(name==='road-loop-journey')minka(LOOP_SHED.x,LOOP_SHED.z,LOOP_SHED.angle,LOOP_SHED.scale,true);
      const clusters=name==='road-loop-journey'?[14,23,32,42,56,69]:dense?[7,14,19,34,46,58]:[11,24,43];
      for(let i=0;i<count;i++){
       const z=clusters[i%clusters.length]+(rand()-.5)*(dense?12:9),side=rand()<.5?-1:1,
       x=center(z)+side*(4.7+rand()*(dense?10:7));
-      minka(x,z,(rand()-.5)*(dense?2.8:1.8),.78+rand()*.48);
+      minka(x,z,(rand()-.5)*(dense?2.8:1.8),.78+rand()*.48,loop);
       for(let j=0;j<(dense?4:2);j++){const zz=z+(rand()-.5)*13,xx=center(zz)+(rand()<.5?-1:1)*(1.75+rand()*6.2);scarecrow(xx,zz,1.48+rand()*.45,rand()*6.28)}
      }
     }
@@ -225,7 +244,8 @@ export function init(ctx){
   let yaw=P.yaw+(warp?Math.sin(tick*13)*(name==='road-collapse'?.085:.018):0),pitch=P.pitch-.12*rescueBlend+(warp?Math.cos(tick*17)*(name==='road-collapse'?.06:.013):0);
   gl.clearColor(.018,.024,.042,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   if(!room||name==='room-open')R.drawSky({yaw,pitch,...sky,photo:name!=='real',time:tick,buf:m.buf});else{gl.useProgram(program);gl.uniform1f(U.skyAnger,0);gl.bindBuffer(gl.ARRAY_BUFFER,m.buf);for(let [n,size,offset] of [['p',3,0],['n',3,12],['col',3,24],['uv',2,36],['kind',1,44]]){let loc=gl.getAttribLocation(program,n);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,size,gl.FLOAT,false,48,offset)}}
-  for(const [name,unit] of [['materials',1],['props',2]]){const a=textures[name],k=name==='materials'?'endingMaterials':'endingProps';gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,a.texture);gl.uniform1i(materialUniform[k],unit);gl.uniform1f(materialUniform[k+'Ready'],a.ready?1:0)}gl.uniform1f(materialUniform.endingTime,tick);gl.uniform1f(materialUniform.endingDay,day?1:0);gl.uniform1f(materialUniform.endingRoom,room?1:0);gl.activeTexture(gl.TEXTURE0);gl.uniform3f(U.eye,P.px,eyeY,P.pz);gl.uniform1f(U.yaw,yaw);gl.uniform1f(U.pitch,pitch);gl.uniform1f(U.aspect,c.width/c.height);gl.uniform3f(U.forward,Math.sin(yaw),Math.sin(pitch),Math.cos(yaw));gl.uniform1f(U.lamp,forest?0:room||day?1:P.lamp?1:0);gl.uniform1f(U.red,0);gl.drawArrays(gl.TRIANGLES,0,m.count);
+  for(const [name,unit] of [['materials',1],['props',2]]){const a=textures[name],k=name==='materials'?'endingMaterials':'endingProps';gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,a.texture);gl.uniform1i(materialUniform[k],unit);gl.uniform1f(materialUniform[k+'Ready'],a.ready?1:0)}gl.uniform1f(materialUniform.endingTime,tick);gl.uniform1f(materialUniform.endingDay,day?1:0);gl.uniform1f(materialUniform.endingRoom,room?1:0);gl.activeTexture(gl.TEXTURE0+3);gl.bindTexture(gl.TEXTURE_2D,eyeTexture.texture);gl.uniform1i(materialUniform.endingEye,3);gl.uniform1f(materialUniform.endingEyeReady,eyeTexture.ready?1:0);gl.activeTexture(gl.TEXTURE0);gl.uniform3f(U.eye,P.px,eyeY,P.pz);gl.uniform1f(U.yaw,yaw);gl.uniform1f(U.pitch,pitch);gl.uniform1f(U.aspect,c.width/c.height);gl.uniform3f(U.forward,Math.sin(yaw),Math.sin(pitch),Math.cos(yaw));gl.uniform1f(U.lamp,forest?0:room||day?1:P.lamp?1:0);gl.uniform1f(U.red,0);gl.drawArrays(gl.TRIANGLES,0,m.count);
+  if(journey?.kind==='north')riftVisual.draw(activeRifts(journey,P),tick);
   const companion=journey&&journey.mode!=='gone'?[{
    x:journey.x,z:journey.z,type:journey.mode==='waiting'&&sprites.ready('mio-cry')?'mio-cry':journey.mode==='rescue'?(journey.kind==='north'?'mio-rift':sprites.ready('mio-mud')?'mio-mud':'mio-paddy'):'mio',
    h:journey.mode==='waiting'&&sprites.ready('mio-cry')?.86:journey.mode==='rescue'?(journey.kind==='north'?1.30:1.48):1.59,heading:journey.heading,
@@ -237,11 +257,7 @@ export function init(ctx){
    guide=[{x:.35,z:P.pz+3.4,type:'soumei',h:1.86,heading:Math.abs(delta)>.002?(delta>=0?0:Math.PI):Math.PI,y:Math.sin(guideGait)*.008,pace:Math.abs(delta)*20,gait:guideGait}];
   }else{guideZ=null;guideGait=0}
   const enemy=journey?.enemy&&journey.enemy.phase!=='left'?[{...journey.enemy,type:'wanderer',h:1.81,ambient:.37}]:[];
-  const actors=journey?.kind==='north'&&journey.encroach>0?m.actors.map((o,i)=>{
-   if(o.type!=='scarecrow'||Math.abs(o.z-NORTH_TRAP)>19)return o;
-   const side=o.x<pathCenter('north',o.z)?-1:1,progress=journey.encroach*(.68+.28*Math.sin(i*7.7)**2),targetX=pathCenter('north',P.pz)+side*(1.8+(i%3)*.34),targetZ=P.pz+(o.z<P.pz?-2.9:3.8)+(i%4)*.44;
-   return {...o,x:o.x+(targetX-o.x)*progress,z:o.z+(targetZ-o.z)*progress,heading:Math.atan2(P.px-o.x,P.pz-o.z)};
-  }):m.actors;
+  const actors=journey?.kind==='north'&&journey.encroach>0?m.actors.map((o,i)=>encroachedScarecrow(journey,o,i)):m.actors;
   // Draw the near companion last (shader anchor is used by scene regression tests).
   const visibleActors=day?actors.map((o,i)=>o.type.startsWith('villager-withered')?{...o,h:o.h*(1+.022*Math.sin(tick*2.4+i*1.7))}:o):actors;
   sprites.draw(visibleActors.concat(enemy,guide,companion),P,{yaw,pitch,eyeY,day});
