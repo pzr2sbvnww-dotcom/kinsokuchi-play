@@ -27,19 +27,19 @@ jobs:
           node --input-type=commonjs <<'JS'
           const {chromium}=require('playwright'), assert=require('node:assert/strict');
           (async()=>{
-            let marker='';for(let i=0;i<36;i++){try{marker=(await (await fetch(process.env.GAME_URL+'version.txt?verify=b1f85186d99d-'+i)).text()).trim();if(marker==='b1f85186d99dfd23b30f0c93384eddc37492bb25')break}catch{}await new Promise(r=>setTimeout(r,10000))}assert.equal(marker,'b1f85186d99dfd23b30f0c93384eddc37492bb25');
+            let marker='';for(let i=0;i<36;i++){try{marker=(await (await fetch(process.env.GAME_URL+'version.txt?verify=72389f0e2ea1-'+i)).text()).trim();if(marker==='72389f0e2ea15f0939fe1bdb3e0ddeee22221b4d')break}catch{}await new Promise(r=>setTimeout(r,10000))}assert.equal(marker,'72389f0e2ea15f0939fe1bdb3e0ddeee22221b4d');
             const browser=await chromium.launch({headless:true,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
             try{
               const errors=[],test=process.env.TEST_CASE;
               const context=await browser.newContext({viewport:{width:320,height:568},hasTouch:true});
               context.setDefaultTimeout(90000);context.setDefaultNavigationTimeout(90000);
-              let page;async function fresh(){if(page)await page.close();page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400&&!r.url().endsWith('favicon.ico'))errors.push(r.status()+' '+r.url())});await page.goto(process.env.GAME_URL+(test==='startup'?'?verify=patrol20-85e51bb09540':'?dev=1&verify=patrol20-85e51bb09540'),{waitUntil:'domcontentloaded'});await page.locator('#start').waitFor()}
+              let page;async function fresh(){if(page)await page.close();page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400&&!r.url().endsWith('favicon.ico'))errors.push(r.status()+' '+r.url())});await page.goto(process.env.GAME_URL+(test==='startup'?'?verify=art3-72389f0e2ea1':'?dev=1&verify=art3-72389f0e2ea1'),{waitUntil:'domcontentloaded'});await page.locator('#start').waitFor()}
               await context.addInitScript(()=>{
                 let q=[],t=0,i=0,render=true;
                 const p=WebGLRenderingContext.prototype,locations=new WeakMap(),oldLocation=p.getUniformLocation,oldUniform=p.uniform1f;
-                window.__reds=[];window.__angers=[];
+                window.__reds=[];window.__angers=[];window.__endingMaterials={};
                 p.getUniformLocation=function(program,name){const loc=oldLocation.call(this,program,name);if(loc)locations.set(loc,name);return loc};
-                p.uniform1f=function(loc,value){if(loc&&locations.get(loc)==='red'){window.__reds.push(value);if(window.__reds.length>12)window.__reds.shift()}if(loc&&locations.get(loc)==='anger'){window.__angers.push(value);if(window.__angers.length>24)window.__angers.shift()}return oldUniform.call(this,loc,value)};
+                p.uniform1f=function(loc,value){if(loc&&locations.get(loc)==='red'){window.__reds.push(value);if(window.__reds.length>12)window.__reds.shift()}if(loc&&locations.get(loc)==='anger'){window.__angers.push(value);if(window.__angers.length>24)window.__angers.shift()}if(loc&&['photoReady','endingMaterialsReady','endingPropsReady'].includes(locations.get(loc)))window.__endingMaterials[locations.get(loc)]=value;return oldUniform.call(this,loc,value)};
                 for(const name of ['drawArrays','drawElements','clear']){
                   const old=p[name];p[name]=function(...args){if(render)return old.apply(this,args)};
                 }
@@ -96,7 +96,7 @@ jobs:
               }
               if(test==='endings'){
                 let sprintVerified=false;const visualChecks=new Set();
-                const sizes=await page.evaluate(async()=>Promise.all(['mio-front','mio-back','scarecrow-front','scarecrow-back'].map(async name=>{const im=new Image();im.src='images/endings/'+name+'.webp?v=20261218-art2';await im.decode();return [im.naturalWidth,im.naturalHeight]})));assert.ok(sizes.every(([w,h])=>w>200&&h>700));console.log('PASS four HD character assets decode');
+                const sizes=await page.evaluate(async()=>Promise.all(['mio-front','mio-back','scarecrow-front','scarecrow-back','mio-rift-front','mio-paddy-front','materials','props','sky-clouds','shrine-eye','soumei-back'].map(async name=>{const im=new Image();im.src='images/endings/'+name+'.webp?v=20261218-art3';await im.decode();return [im.naturalWidth,im.naturalHeight]})));assert.ok(sizes.every(([w,h])=>w>200&&h>200));console.log('PASS all eleven character and landscape assets decode');
                 await click('[data-ending-checkpoint="junction"]');await frames(1);
                 const pick=id=>'[data-ending-choice="'+id+'"]',step=()=>$('#endingUI').getAttribute('data-step');
                 assert.equal(await $(pick('06')).isDisabled(),true);
@@ -106,15 +106,21 @@ jobs:
                   while(await step()!=='result'&&loops++<450){
                     const type=await step();
                     const scene=await $('#endingUI').getAttribute('data-scene');
-                    if(['mio-road','scarecrows','road-loop-dense','village','field-mio','shrine','tree','real'].includes(scene)&&!visualChecks.has(scene)){
-                      await frames(1);const anger=await page.evaluate(()=>window.__angers.at(-1));const expected=scene==='village'?.85:scene==='tree'?1:scene==='road-loop-dense'?.72:scene==='real'?0:.62;
+                    if(['mio-road','scarecrows','road-loop-dense','village','field-mio','road-rift','field-mio-grab','shrine','tree','real'].includes(scene)&&!visualChecks.has(scene)){
+                      await frames(1);const anger=await page.evaluate(()=>window.__angers.at(-1));const expected=scene==='village'?.85:scene==='tree'?1:scene==='road-loop-dense'?.72:scene==='road-rift'?.74:scene==='real'?0:.62;
                       assert.ok(Math.abs(anger-expected)<.001,'sky anger tier '+scene+': '+anger);
-                      if(['mio-road','scarecrows','field-mio'].includes(scene)){const sprite=await page.evaluate(()=>{const gl=document.getElementById('c').getContext('webgl'),p=gl.getParameter(gl.CURRENT_PROGRAM),u=gl.getUniformLocation(p,'anchor');return u?Array.from(gl.getUniform(p,u)):null});assert.ok(sprite&&sprite[2]>0,'real character draw in '+scene)}
-                      await page.screenshot({path:'ending-'+scene+'.jpg',type:'jpeg',quality:88,timeout:15000}).catch(e=>console.log(e.message));visualChecks.add(scene);console.log('PASS sky palette and scene '+scene);
+                      if(['mio-road','scarecrows','field-mio','road-rift','field-mio-grab'].includes(scene)){const sprite=await page.evaluate(()=>{const gl=document.getElementById('c').getContext('webgl'),p=gl.getParameter(gl.CURRENT_PROGRAM),u=gl.getUniformLocation(p,'anchor');return u?Array.from(gl.getUniform(p,u)):null});assert.ok(sprite&&sprite[2]>0,'real character draw in '+scene)}
+                      await page.screenshot({path:'ending-'+scene+'.jpg',type:'jpeg',quality:88,timeout:15000}).catch(e=>console.log(e.message));if(scene!=='real'){const uniforms=await page.evaluate(()=>window.__endingMaterials);assert.equal(uniforms.endingMaterialsReady,1);assert.equal(uniforms.endingPropsReady,1);assert.equal(uniforms.photoReady,1)}visualChecks.add(scene);console.log('PASS photo materials, sky palette and scene '+scene);
                     }
                     if(type==='line'){await page.evaluate(()=>{for(let i=0;i<30&&document.getElementById('endingUI').dataset.step==='line';i++)document.getElementById('sub').click()});await frames(1)}
                     else if(type==='choice')await click(pick(id));
                     else if(type==='action'){await click('#endingOptions button');await frames(1)}
+                    else if(type==='survey'){
+                      const target=Number(await $('#endingUI').getAttribute('data-target-bearing'));
+                      const yaw=()=>page.evaluate(()=>{const gl=document.getElementById('c').getContext('webgl'),p=gl.getParameter(gl.CURRENT_PROGRAM);return gl.getUniform(p,gl.getUniformLocation(p,'yaw'))});
+                      for(let i=0;i<18;i++){const delta=Math.atan2(Math.sin(target-await yaw()),Math.cos(target-await yaw()));if(Math.abs(delta)<.18)break;const dx=Math.max(-230,Math.min(230,delta/.004)),x=dx>0?43:277;await page.mouse.move(x,210);await page.mouse.down();await page.mouse.move(x+dx,210);await page.mouse.up();await frames(1)}
+                      await frames(16);assert.equal(await $('#endingUI').getAttribute('data-focus-ready'),'true');await $('#endingOptions button').first().click();await frames(1);console.log('PASS genuine camera gaze interaction');
+                    }
                     else if(type==='explore'){await $('#endingOptions button').first().click();await click('#sub');await $('#endingOptions button').last().click();await frames(1)}
                     else if(type==='walk'){
                       if(!sprintVerified){
