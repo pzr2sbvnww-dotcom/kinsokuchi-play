@@ -72,20 +72,25 @@ if(K>24.5&&K<25.5){
 }
 
 // Ending-only photographic atlases. Existing terrain and interiors keep their original material IDs.
-if(K>=29.5&&K<39.5){
- float index=floor(K+.5)-30.;if(index>8.5)index=2.;
+if((K>=29.5&&K<39.5)||K>43.5){
+ float index=floor(K+.5)-30.;if(index>13.5)index=3.;else if(index>8.5)index=2.;
  vec2 coord=abs(normal.y)>.45?wp.xz:vec2(abs(normal.x)>.65?wp.z:wp.x,-wp.y);
  if(K>37.5&&K<38.5)coord*=vec2(1.3,.48);else coord*=K>34.5&&K<35.5?1.65:.85;
  vec2 tile=vec2(mod(index,3.),floor(index/3.));vec2 tc=(tile+.012+.976*fract(coord))/3.;
  vec3 tex=texture2D(endingMaterials,tc).rgb;
- if(endingMaterialsReady>.5)color=mix(tex,C,.15);
+ if(endingMaterialsReady>.5)color=mix(tex,C,.24);
+ if(K>33.5&&K<34.5)color*=vec3(.55,.51,.46);
+ if(K>43.5)color=mix(tex*vec3(.92,.34,.24),C,.35);
+ if(K<30.5){float wet=smoothstep(.66,.84,noise(wp.xz*vec2(1.2,1.9)));float glint=pow(1.-abs(normalize(d).y),4.);color=mix(color,color*.46+vec3(.12,.066,.065)*glint,wet*.65);}
+ // Remove tiny high-frequency texture shimmer with distance without washing out nearby detail.
+ color=mix(color,C*.69,smoothstep(12.,48.,dist)*.30);
  color*=.85+.23*noise(wp.xz*.46+wp.y*.3);
- if(K>38.5){float rip=noise(wp.xz*vec2(7.,22.)+vec2(endingTime*.16,endingTime*.25));float reflectance=pow(1.-abs(normalize(d).y),3.);color=mix(color*.49,mix(vec3(.14,.165,.172),vec3(.25,.047,.038),skyAnger),reflectance*(.72+.25*rip));}
+ if(K>38.5&&K<39.5){float rip=noise(wp.xz*vec2(7.,22.)+vec2(endingTime*.16,endingTime*.25));float reflectance=pow(1.-abs(normalize(d).y),3.);color=mix(color*.49,mix(vec3(.14,.165,.172),vec3(.25,.047,.038),skyAnger),reflectance*(.72+.25*rip));}
 }
 if(K>=39.5&&K<43.5&&endingPropsReady>.5){
  float index=floor(K+.5)-40.;vec2 tile=vec2(mod(index,2.),floor(index/2.));
  vec4 tex=texture2D(endingProps,(tile+.003+.994*vec2(T.x,1.-T.y))/2.);
- if(tex.a<.58)discard;color=tex.rgb*(.75+.25*noise(wp.xz*.9));
+ if(tex.a<.66)discard;color=tex.rgb*(.75+.25*noise(wp.xz*.9));if(K<41.5){float gray=dot(color,vec3(.30,.59,.11));color=mix(color,vec3(gray),.24)*vec3(.61,.67,.54);}
 }
 float cone=smoothstep(.78,.965,dot(normalize(d),forward));float l=lamp*cone/(1.+dist*dist*.025);float moon=.57+.15*max(0.,dot(normal,normalize(vec3(-.5,.8,.2))));vec3 lit=color*(vec3(.62,.82,1.04)*moon+vec3(1.35,1.25,1.03)*l);if(K>13.5&&K<24.5){
  // Interior-only light grading: colder shadow, gentle warm torch, edge/height occlusion.
@@ -96,7 +101,7 @@ float cone=smoothstep(.78,.965,dot(normalize(d),forward));float l=lamp*cone/(1.+
  float tightCone=smoothstep(.945,.991,dot(normalize(d),forward));float shortReach=1./(1.+dist*dist*.40);float narrowTorch=lamp*tightCone*shortReach;lit=color*(vec3(.72,.80,.84)*ambient*ao*recess*.30+warm*narrowTorch*.82);
  if((K>20.5&&K<22.5)||(K>23.5&&K<24.5))lit+=color*.12*pow(max(0.,dot(normal,-normalize(d))),4.)*l;
 }if(K>2.5&&K<3.5)lit=mix(color,color*.06,red*step(.25,color.r));if(K>7.5&&K<8.5)lit=color;if(K>12.5&&K<13.5){float paper=.88+.12*noise(wp.xy*22.);lit=color*paper*mix(.40,.86,houseReveal);}if(K>=29.5){lit+=color*(vec3(.26,.14,.115)*skyAnger+endingDay*.36+endingRoom*.28);if(K>38.5&&K<39.5)lit+=vec3(.38,.29,.22)*l*pow(noise(wp.xz*vec2(8.,19.)+endingTime*.4),4.);}
-float farDist=max(0.,dist-24.);float groundMist=exp(-max(0.,wp.y)*.065);float haze=noise(wp.xz*.028)*.35+.83;float fog=1.-exp(-farDist*(.008+.008*groundMist)*haze);vec3 sceneFog=mix(vec3(.047,.066,.086),vec3(.077,.025,.031),skyAnger);vec3 result=mix(lit,sceneFog,min(fog,.96));if(K>8.5&&K<12.5){result=mix(sceneFog*.94,result,houseReveal);}gl_FragColor=vec4(result,1.);}`;
+float farDist=max(0.,dist-(K>=29.5?13.:24.));float groundMist=exp(-max(0.,wp.y)*.065);float haze=noise(wp.xz*.028)*.35+.83;float fog=1.-exp(-farDist*(.008+.008*groundMist)*haze);vec3 sceneFog=mix(vec3(.047,.066,.086),vec3(.077,.025,.031),skyAnger);vec3 result=mix(lit,sceneFog,min(fog,.96));if(K>8.5&&K<12.5){result=mix(sceneFog*.94,result,houseReveal);}gl_FragColor=vec4(result,1.);}`;
 function shader(type,src){let o=gl.createShader(type);gl.shaderSource(o,src);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(o));return o}let program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vs));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,fs));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);
 const skyVS=`attribute vec2 a; varying vec2 v;void main(){v=a;gl_Position=vec4(a,0.,1.);}`;
 const skyFS=`precision highp float;varying vec2 v;uniform float yaw,pitch,aspect,red,anger,dawn,photoReady,skyTime;uniform sampler2D photoClouds;
@@ -131,7 +136,7 @@ void main(){
 }`;
 const skyProgram=gl.createProgram();gl.attachShader(skyProgram,shader(gl.VERTEX_SHADER,skyVS));gl.attachShader(skyProgram,shader(gl.FRAGMENT_SHADER,skyFS));gl.linkProgram(skyProgram);if(!gl.getProgramParameter(skyProgram,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(skyProgram));const skyBuf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,skyBuf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);const skyA=gl.getAttribLocation(skyProgram,'a'),skyU={};for(let n of ['yaw','pitch','aspect','red','anger','dawn','photoReady','photoClouds','skyTime'])skyU[n]=gl.getUniformLocation(skyProgram,n);
 const photoTexture=gl.createTexture();let photoReady=false;
-const photoImage=new Image();photoImage.onload=()=>{gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,photoTexture);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,photoImage);for(const p of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,p,gl.LINEAR);for(const p of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,p,gl.CLAMP_TO_EDGE);photoReady=true};photoImage.src='images/endings/sky-clouds.webp?v=20261218-art3';
+const photoImage=new Image();photoImage.onload=()=>{gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,photoTexture);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,photoImage);for(const p of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,p,gl.LINEAR);for(const p of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,p,gl.CLAMP_TO_EDGE);photoReady=true};photoImage.src='images/endings/sky-clouds.webp?v=20261218-art4';
 const skyAngerLocation=gl.getUniformLocation(program,'skyAnger');
 function drawSky({yaw,pitch,red,buf,anger=red?.38:0,dawn=0,photo=false,time=0}){gl.disable(gl.DEPTH_TEST);gl.useProgram(skyProgram);gl.bindBuffer(gl.ARRAY_BUFFER,skyBuf);gl.enableVertexAttribArray(skyA);gl.vertexAttribPointer(skyA,2,gl.FLOAT,false,8,0);gl.uniform1f(skyU.yaw,yaw);gl.uniform1f(skyU.pitch,pitch);gl.uniform1f(skyU.aspect,c.width/c.height);gl.uniform1f(skyU.red,red);gl.uniform1f(skyU.anger,anger);gl.uniform1f(skyU.dawn,dawn);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,photoTexture);gl.uniform1i(skyU.photoClouds,0);gl.uniform1f(skyU.photoReady,photo&&photoReady?1:0);gl.uniform1f(skyU.skyTime,time);gl.drawArrays(gl.TRIANGLES,0,3);gl.useProgram(program);gl.uniform1f(skyAngerLocation,anger);gl.bindBuffer(gl.ARRAY_BUFFER,buf);for(let [name,size,offset] of [['p',3,0],['n',3,3],['col',3,6],['uv',2,9],['kind',1,11]]){let loc=gl.getAttribLocation(program,name);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,size,gl.FLOAT,false,48,offset*4)}gl.enable(gl.DEPTH_TEST);}
 let arr=[],seed=54321;function rnd(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}function vert(p,n,col,uv,k){arr.push(...p,...n,...col,...uv,k)}function tri(a,b,c,col,k=2,uv=[[0,0],[1,0],[.5,1]]){let u=b.map((v,i)=>v-a[i]),v=c.map((v,i)=>v-a[i]),n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],len=Math.hypot(...n)||1;n=n.map(x=>x/len);[a,b,c].forEach((p,i)=>vert(p,n,col,uv[i],k))}function quad(a,b,c,d,col,k=2){tri(a,b,c,col,k,[[0,0],[1,0],[1,1]]);tri(a,c,d,col,k,[[0,0],[1,1],[0,1]])}

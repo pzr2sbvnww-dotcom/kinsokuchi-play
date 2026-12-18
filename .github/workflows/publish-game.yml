@@ -75,7 +75,7 @@ jobs:
               dest=root/src
               dest.parent.mkdir(parents=True,exist_ok=True)
               shutil.copyfile(src,dest)
-          for name in ['mio-front.webp','mio-back.webp','scarecrow-front.webp','scarecrow-back.webp','mio-rift-front.webp','mio-paddy-front.webp','materials.webp','props.webp','sky-clouds.webp','shrine-eye.webp','soumei-back.webp']:
+          for name in ['mio-front.webp','mio-back.webp','scarecrow-front.webp','scarecrow-back.webp','mio-rift-front.webp','mio-paddy-front.webp','materials.webp','props.webp','sky-clouds.webp','shrine-eye.webp','soumei-back.webp','villager-fallen-front.webp','villager-crouch-front.webp']:
               src=pathlib.Path('images/endings')/name
               dest=root/src
               dest.parent.mkdir(parents=True,exist_ok=True)

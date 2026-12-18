@@ -12,14 +12,14 @@ export function createEndingSprites(R){
  const program=gl.createProgram();gl.attachShader(program,R.shader(gl.VERTEX_SHADER,vertex));gl.attachShader(program,R.shader(gl.FRAGMENT_SHADER,fragment));gl.linkProgram(program);
  const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-.5,0,.5,0,.5,1,-.5,0,.5,1,-.5,1]),gl.STATIC_DRAW);
  const a=gl.getAttribLocation(program,'a'),u=Object.fromEntries(['eye','anchor','yaw','pitch','aspect','w','h','tex','light'].map(k=>[k,gl.getUniformLocation(program,k)]));
- for(const type of ['mio','scarecrow','mio-rift','mio-paddy','soumei'])for(const view of type.startsWith('mio-')?['front']:['front','back']){
+ for(const type of ['mio','scarecrow','mio-rift','mio-paddy','soumei','villager-fallen','villager-crouch'])for(const view of (type.startsWith('mio-')||type.startsWith('villager-'))?['front']:['front','back']){
   const f={texture:gl.createTexture(),ready:false,ratio:type==='mio'?.34:.66};assets[type+'-'+view]=f;
   const img=new Image();img.onload=()=>{f.ratio=(img.naturalWidth||img.width)/(img.naturalHeight||img.height);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,f.texture);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);
    for(const p of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,p,gl.LINEAR);
    for(const p of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,p,gl.CLAMP_TO_EDGE);f.ready=true};
-  img.src=(type==='soumei'&&view==='front'?'images/soumei-front.webp':'images/endings/'+type+'-'+view+'.webp')+'?v=20261218-art3';
+  img.src=(type==='soumei'&&view==='front'?'images/soumei-front.webp':'images/endings/'+type+'-'+view+'.webp')+'?v=20261218-art4';
  }
- const ready=type=>!!assets[type+'-front']?.ready&&(type.startsWith('mio-')||!!assets[type+'-back']?.ready);
+ const ready=type=>!!assets[type+'-front']?.ready&&(type.startsWith('mio-')||type.startsWith('villager-')||!!assets[type+'-back']?.ready);
  function draw(list,P,{yaw=P.yaw,pitch=P.pitch,eyeY=1.65,day=false}={}){
   if(!list.length)return;
   gl.useProgram(program);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,8,0);
