@@ -1,7 +1,7 @@
 import {RETURN_SPEED,RETURN_RUN_MULTIPLIER} from '../return-road.js?v=20261217-patrol20';
 import {createProgress} from './progress.js';
-import {ROUTES,JUNCTION} from './routes.js?v=20261218-rift2';
-import {createJourney,advanceJourney,pathCenter,FIELD_BRANCH,FIELD_TRAP,LOOP_SHED,beginPursuit,startPursuit,restartPursuit,chaseCaught,trapCompanion,activeRifts} from './journey.js?v=20261218-rift2';
+import {ROUTES,JUNCTION} from './routes.js?v=20261218-rift3';
+import {createJourney,advanceJourney,pathCenter,FIELD_BRANCH,FIELD_TRAP,LOOP_SHED,beginPursuit,startPursuit,restartPursuit,chaseCaught,trapCompanion,activeRifts} from './journey.js?v=20261218-rift3';
 export const dependencies=['dom','dialogue','player-state','story','audio-system'];
 import {playCue} from './sound.js?v=20261217-yard13';
 export function init(ctx){

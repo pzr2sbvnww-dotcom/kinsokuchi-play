@@ -1,8 +1,8 @@
 // Each route is independent. Only this catalogue knows how to select it.
-import {END01} from './end01.js?v=20261218-rift2';
+import {END01} from './end01.js?v=20261218-rift3';
 import {END02} from './end02.js?v=20261218-bond2';
 import {LEFT} from './left.js?v=20261218-bond2';
-import {END03} from './end03.js?v=20261218-rift2';
+import {END03} from './end03.js?v=20261218-rift3';
 import {END04} from './end04.js?v=20261218-memory3';
 import {END05} from './end05.js?v=20261218-bond2';
 import {END06} from './end06.js?v=20261218-memory3';

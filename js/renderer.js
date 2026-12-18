@@ -3,7 +3,7 @@ export const dependencies = ["dom"];
 export function init(ctx){
 const c=ctx.dom.$('c'),gl=c.getContext('webgl',{alpha:false,antialias:true});if(!gl){ctx.dom.$('status').textContent='WebGLが利用できません。Safariで開いてください。';throw Error('WebGL unavailable')}
 const vs=`attribute vec3 p;attribute vec3 n;attribute vec3 col;attribute vec2 uv;attribute float kind;uniform vec3 eye;uniform float yaw,pitch,aspect;varying vec3 wp,N,C;varying vec2 T;varying float K;void main(){wp=p;N=n;C=col;T=uv;K=kind;vec3 d=p-eye;float cs=cos(yaw),sn=sin(yaw),cp=cos(pitch),sp=sin(pitch);vec3 v=vec3(d.x*cs-d.z*sn,d.y,d.x*sn+d.z*cs);v=vec3(v.x,v.y*cp-v.z*sp,v.z*cp+v.y*sp);gl_Position=vec4(v.x*1.28/aspect,v.y*1.28,1.0002*v.z-.12,v.z);}`;
-const fs=`precision highp float;varying vec3 wp,N,C;varying vec2 T;varying float K;uniform vec3 eye,forward;uniform float lamp,red,houseReveal,skyAnger;uniform sampler2D endingMaterials,endingProps,endingEye;uniform float endingMaterialsReady,endingPropsReady,endingEyeReady,endingTime,endingDay,endingRoom;float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}void main(){vec3 d=wp-eye;float dist=length(d);vec3 color=C;vec3 normal=normalize(N);if(K<.5){vec2 q=wp.xz;float broad=noise(q*1.6)*.45+noise(q*7.)*.3+noise(q*30.)*.25;float edge=1.4+.075*sin(q.y*.8)+.045*sin(q.y*3.2);float road=1.-smoothstep(edge-.13,edge+.27,abs(q.x));vec2 st=q*26.;vec2 cell=floor(st),r=fract(st)-vec2(.25+.5*hash(cell),.25+.5*hash(cell+19.));float stone=(1.-smoothstep(.14,.40,length(r*vec2(1.,1.5))))*step(.37,hash(cell+7.));float grain=noise(q*95.);vec3 dirt=vec3(.25,.225,.18)*(.58+broad*.9+grain*.19);dirt=mix(dirt,vec3(.43,.43,.39)*(.48+hash(cell+8.)*.65),stone*.76);vec3 mud=vec3(.105,.16,.105)*(.6+broad*.8);color=mix(mud,dirt,road);float puddle=smoothstep(.78,.86,noise(q*vec2(2.4,.85)))*road;color=mix(color,vec3(.14,.20,.23),puddle*.65);}else if(K<1.5){float vein=sin(T.x*22.)*.045;color*=.72+T.y*.46+vein;}if(K>3.5&&K<4.5){float grit=noise(vec2(wp.x*46.+wp.z*41.,wp.y*58.));float stain=noise(vec2(wp.x*19.+wp.z*17.,wp.y*.52));float damp=1.-.38*exp(-wp.y*.8);color*=damp*(.70+.36*stain+.24*grit);color*=.75+.25*abs(dot(normal,normalize(vec3(-.7,.2,.7))));}if(K>6.5&&K<7.5){float ribs=.55+.45*sin((wp.x+wp.z)*95.);float rust=noise(wp.xz*7.+wp.y*3.)*.6+noise(vec2(wp.y*45.,(wp.x+wp.z)*32.))*.4;color=mix(vec3(.18,.19,.18),vec3(.34,.12,.055),smoothstep(.25,.7,rust))*(.65+.35*ribs);}if(K>5.5&&K<6.5){vec2 q=vec2(wp.z,wp.x*2.+wp.y);float soil=noise(q*9.)*.55+noise(q*48.)*.45;float moss=smoothstep(.58,.76,noise(q*5.));float grit=step(.82,noise(q*90.));color=mix(vec3(.13,.105,.075),vec3(.29,.25,.19),soil);color=mix(color,vec3(.13,.19,.085),moss*.65);color+=grit*.085;}if(K>4.5&&K<5.5){float ripple=noise(wp.xz*vec2(5.,14.));float sheen=pow(1.-abs(normalize(d).y),3.);color=mix(vec3(.105,.105,.075),vec3(.19,.23,.25),sheen*.42+ripple*.20);}if(K>8.5&&K<9.5){vec2 q=vec2(wp.x+wp.z*.2,wp.y);float grain=noise(q*vec2(105.,4.));float streak=noise(q*vec2(24.,.9));float worn=noise(q*7.);color*=.64+.38*grain+.28*streak+.18*worn;float cracks=smoothstep(.83,.95,noise(q*vec2(70.,2.)));color*=1.-.26*cracks;}if(K>9.5&&K<10.5){float rough=noise(wp.xz*42.);float grime=noise(wp.xz*3.7);color*=.62+.26*rough+.30*grime;float moss=smoothstep(.66,.9,noise(wp.xz*6.));color=mix(color,vec3(.12,.16,.115),moss*.30);}if(K>10.5&&K<11.5){float plaster=noise(wp.xz*12.+wp.y*vec2(15.,7.));float stain=noise(wp.xz*1.8+wp.y*vec2(2.,.33));color*=.65+.22*plaster+.28*stain;}if(K>11.5&&K<12.5){color*=.68+.25*noise(wp.xz*19.+wp.y*10.)+.24*noise(wp.xz*3.);}if(K>13.5&&K<14.5){
+const fs=`precision highp float;varying vec3 wp,N,C;varying vec2 T;varying float K;uniform vec3 eye,forward;uniform float lamp,red,houseReveal,skyAnger;uniform sampler2D endingMaterials,endingProps,endingEye,endingRift;uniform float endingMaterialsReady,endingPropsReady,endingEyeReady,endingRiftReady,endingTime,endingDay,endingRoom;float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}void main(){vec3 d=wp-eye;float dist=length(d);vec3 color=C;vec3 normal=normalize(N);if(K<.5){vec2 q=wp.xz;float broad=noise(q*1.6)*.45+noise(q*7.)*.3+noise(q*30.)*.25;float edge=1.4+.075*sin(q.y*.8)+.045*sin(q.y*3.2);float road=1.-smoothstep(edge-.13,edge+.27,abs(q.x));vec2 st=q*26.;vec2 cell=floor(st),r=fract(st)-vec2(.25+.5*hash(cell),.25+.5*hash(cell+19.));float stone=(1.-smoothstep(.14,.40,length(r*vec2(1.,1.5))))*step(.37,hash(cell+7.));float grain=noise(q*95.);vec3 dirt=vec3(.25,.225,.18)*(.58+broad*.9+grain*.19);dirt=mix(dirt,vec3(.43,.43,.39)*(.48+hash(cell+8.)*.65),stone*.76);vec3 mud=vec3(.105,.16,.105)*(.6+broad*.8);color=mix(mud,dirt,road);float puddle=smoothstep(.78,.86,noise(q*vec2(2.4,.85)))*road;color=mix(color,vec3(.14,.20,.23),puddle*.65);}else if(K<1.5){float vein=sin(T.x*22.)*.045;color*=.72+T.y*.46+vein;}if(K>3.5&&K<4.5){float grit=noise(vec2(wp.x*46.+wp.z*41.,wp.y*58.));float stain=noise(vec2(wp.x*19.+wp.z*17.,wp.y*.52));float damp=1.-.38*exp(-wp.y*.8);color*=damp*(.70+.36*stain+.24*grit);color*=.75+.25*abs(dot(normal,normalize(vec3(-.7,.2,.7))));}if(K>6.5&&K<7.5){float ribs=.55+.45*sin((wp.x+wp.z)*95.);float rust=noise(wp.xz*7.+wp.y*3.)*.6+noise(vec2(wp.y*45.,(wp.x+wp.z)*32.))*.4;color=mix(vec3(.18,.19,.18),vec3(.34,.12,.055),smoothstep(.25,.7,rust))*(.65+.35*ribs);}if(K>5.5&&K<6.5){vec2 q=vec2(wp.z,wp.x*2.+wp.y);float soil=noise(q*9.)*.55+noise(q*48.)*.45;float moss=smoothstep(.58,.76,noise(q*5.));float grit=step(.82,noise(q*90.));color=mix(vec3(.13,.105,.075),vec3(.29,.25,.19),soil);color=mix(color,vec3(.13,.19,.085),moss*.65);color+=grit*.085;}if(K>4.5&&K<5.5){float ripple=noise(wp.xz*vec2(5.,14.));float sheen=pow(1.-abs(normalize(d).y),3.);color=mix(vec3(.105,.105,.075),vec3(.19,.23,.25),sheen*.42+ripple*.20);}if(K>8.5&&K<9.5){vec2 q=vec2(wp.x+wp.z*.2,wp.y);float grain=noise(q*vec2(105.,4.));float streak=noise(q*vec2(24.,.9));float worn=noise(q*7.);color*=.64+.38*grain+.28*streak+.18*worn;float cracks=smoothstep(.83,.95,noise(q*vec2(70.,2.)));color*=1.-.26*cracks;}if(K>9.5&&K<10.5){float rough=noise(wp.xz*42.);float grime=noise(wp.xz*3.7);color*=.62+.26*rough+.30*grime;float moss=smoothstep(.66,.9,noise(wp.xz*6.));color=mix(color,vec3(.12,.16,.115),moss*.30);}if(K>10.5&&K<11.5){float plaster=noise(wp.xz*12.+wp.y*vec2(15.,7.));float stain=noise(wp.xz*1.8+wp.y*vec2(2.,.33));color*=.65+.22*plaster+.28*stain;}if(K>11.5&&K<12.5){color*=.68+.25*noise(wp.xz*19.+wp.y*10.)+.24*noise(wp.xz*3.);}if(K>13.5&&K<14.5){
  vec2 q=wp.xz;float strip=floor(q.x*3.1);
  float warp=q.x+noise(q*vec2(6.,.75))*.025;
  float grain=noise(vec2(warp*140.,q.y*2.7));
@@ -106,7 +106,7 @@ if(K>44.5&&K<45.5){
  // event horizon, inward-moving filaments and locally warped asphalt.
  vec2 v=(T-.5)*2.54;float r=length(v),ang=atan(v.y,v.x),tm=endingTime;
  float scale=.92+.13*noise(v*3.3+vec2(tm*.24,-tm*.19))+.065*sin(ang*7.+tm*2.1)+.04*sin(ang*11.-tm*1.2);
- if(r>scale)discard;
+ if(r>1.24||(endingRiftReady<.5&&r>scale))discard;
  float rr=r/max(.2,scale),swirl=ang+3.7*log(max(.075,r))+tm*1.45;
  vec2 q=vec2(cos(swirl),sin(swirl))*r;
  float turbulence=noise(q*7.5+tm*.18)*.63+noise(q*22.-tm*.22)*.37;
@@ -120,6 +120,18 @@ if(K>44.5&&K<45.5){
  vec3 abyss=vec3(.003,.002,.004)+rim*(vec3(.26,.135,.10)*ribbons+vec3(.11,.095,.09)*fine)*(.35+.65*turbulence);
  abyss+=center*vec3(.034,.026,.027)*turbulence;
  lit=mix(abyss,dusty,smoothstep(.62,1.,rr));
+ if(endingRiftReady>.5){
+  // The authored photographic ground VFX is twisted differentially over time.
+  float rotation=tm*.48*(1.1-.62*min(r,1.2))+.10*sin(rr*16.-tm*2.6);
+  vec2 warped=vec2(cos(ang+rotation),sin(ang+rotation))*r;
+  warped*=1.+.045*sin(ang*6.+tm*2.2)+.035*sin(ang*11.-tm);
+  vec4 art=texture2D(endingRift,warped*.455+.5);
+  float alpha=art.a*(1.-smoothstep(1.02,1.24,r));
+  if(rr>.66&&alpha<.08)discard;
+  vec3 textured=art.rgb*vec3(.91,.78,.76)*(.80+.28*turbulence)+vec3(.065,.035,.028)*rim*fine;
+  lit=mix(lit,textured,smoothstep(.06,.91,alpha)*.93);
+  lit=mix(lit,vec3(.002,.001,.003),1.-smoothstep(.10,.36,rr));
+ }
  }
  if(K>45.5&&K<46.5){
   if(endingEyeReady<.5)discard;vec4 pupil=texture2D(endingEye,vec2(T.x,1.-T.y));if(pupil.a<.20)discard;
@@ -129,7 +141,7 @@ if(K>44.5&&K<45.5){
  if(K>46.5&&K<47.5){
   float strand=1.-abs(T.x-.5)*2.;
   float smoke=noise(wp.xz*12.+wp.y*6.-endingTime*.7);
-  if(strand*(.48+.8*smoke)<.20)discard;
+  if(strand*(.40+.80*smoke)<.30||smoke<.25)discard;
   lit=mix(vec3(.009,.006,.009),vec3(.14,.077,.067),smoke*strand);
  }
  float farDist=max(0.,dist-(K>=29.5?13.:24.));float groundMist=exp(-max(0.,wp.y)*.065);float haze=noise(wp.xz*.028)*.35+.83;float fog=1.-exp(-farDist*(.008+.008*groundMist)*haze);vec3 sceneFog=mix(vec3(.047,.066,.086),vec3(.077,.025,.031),skyAnger);vec3 result=mix(lit,sceneFog,min(fog,.96));if(K>8.5&&K<12.5){result=mix(sceneFog*.94,result,houseReveal);}gl_FragColor=vec4(result,1.);}`;

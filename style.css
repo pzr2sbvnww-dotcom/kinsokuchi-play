@@ -172,3 +172,9 @@ body.interior-hiding #grain{z-index:33;pointer-events:none}
 
 /* Prayer and rescue holds must not scroll the page or lose the pointer to the log. */
 #endingUI[data-step="hold"] #endingOptions button{touch-action:none;user-select:none;-webkit-user-select:none}
+
+/* Scripted rescue/haunted-door moments: reserve the view for the creature or Mio. */
+body:has(#endingUI[data-journey="north"][data-mio="rescue"]) :is(#lamp,#run,#joy),
+body:has(#endingUI:is([data-shed-event="approach"],[data-shed-event="knock"],[data-shed-event="turn"])) :is(#lamp,#run,#joy){visibility:hidden;pointer-events:none}
+#endingUI[data-shed-event="knock"]{width:min(88vw,390px);bottom:max(12px,env(safe-area-inset-bottom));padding:8px 12px}
+#endingUI[data-journey="north"][data-mio="rescue"]:is([data-step="hold"],[data-step="action"]){bottom:max(8px,env(safe-area-inset-bottom));padding:6px 9px;gap:2px}

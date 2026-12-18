@@ -1,7 +1,7 @@
 import {endingSky} from './sky-palette.js';
-import {createEndingSprites} from './sprites.js?v=20261218-memory3';
-import {NORTH_TRAP,FIELD_TRAP,FIELD_MEET,pathCenter,smooth,landscapeFor,activeRifts,encroachedScarecrow,LOOP_SHED} from './journey.js?v=20261218-rift2';
-import {createRiftVisual} from './rift-visual.js?v=20261218-rift2';
+import {createEndingSprites} from './sprites.js?v=20261218-rift3';
+import {NORTH_TRAP,FIELD_TRAP,FIELD_MEET,pathCenter,smooth,landscapeFor,activeRifts,encroachedScarecrow,LOOP_SHED} from './journey.js?v=20261218-rift3';
+import {createRiftVisual} from './rift-visual.js?v=20261218-rift3';
 // Small, lazy-built scene meshes. The existing renderer owns the GPU program.
 // No original terrain or room buffers are mutated.
 export const dependencies=['renderer','terrain','farmhouse-interior'];
@@ -14,7 +14,9 @@ export function init(ctx){
  }
  const eyeTexture={texture:gl.createTexture(),ready:false},eyeImage=new Image();
  eyeImage.onload=()=>{gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,eyeTexture.texture);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,eyeImage);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);for(const p of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,p,gl.CLAMP_TO_EDGE);eyeTexture.ready=true};eyeImage.src='images/endings/shrine-eye.webp?v=20261218-art4';
- const materialUniform=Object.fromEntries(['endingMaterials','endingProps','endingMaterialsReady','endingPropsReady','endingTime','endingDay','endingRoom','endingEye','endingEyeReady'].map(k=>[k,gl.getUniformLocation(program,k)]));
+ const riftTexture={texture:gl.createTexture(),ready:false},riftImage=new Image();
+ riftImage.onload=()=>{gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,riftTexture.texture);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,riftImage);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);for(const p of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,p,gl.CLAMP_TO_EDGE);riftTexture.ready=true};riftImage.src='images/endings/north-rift.webp?v=20261218-rift3';
+ const materialUniform=Object.fromEntries(['endingMaterials','endingProps','endingMaterialsReady','endingPropsReady','endingTime','endingDay','endingRoom','endingEye','endingEyeReady','endingRift','endingRiftReady'].map(k=>[k,gl.getUniformLocation(program,k)]));
  function build(name){
   const north=name==='road-journey',field=name==='field-journey',extent=north?350:field?128:100;
   const old=R.arr;R.arr=[];const actors=[];let seed=1983;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
@@ -240,17 +242,18 @@ export function init(ctx){
   }const meshName=journey?landscapeFor(journey.kind):name==='road-loop'||name==='road-loop-dense'?'road-loop-journey':name;const key=['mio','scarecrow','mio-rift','mio-paddy','mio-mud','mio-cry','soumei','villager-fallen','villager-crouch','villager-withered-a','villager-withered-b','villager-withered-c','villager-withered-d'].map(x=>Number(sprites.ready(x))).join('')+Number(textures.props.ready);let m=cache.get(meshName);if(!m||m.key!==key){if(m)gl.deleteBuffer(m.buf);m=build(meshName);m.key=key;cache.set(meshName,m)}
   const sky=endingSky(name);if(journey)sky.anger=journey.anger;
   const room=name.startsWith('room')||name.startsWith('house'),day=name.startsWith('village'),forest=name.startsWith('forest')||name.startsWith('tree'),warp=effect==='rift'||effect==='quake';
-  const rescue=['road-collapse','road-rift','field-mio-grab'].includes(name),rescueBlend=journey?(journey.rescueBlend||0):rescue?1:0;const eyeY=effect==='submerged'?.35:effect==='kneel'?.85:1.65-.23*rescueBlend;
+  const rescue=['road-collapse','road-rift','field-mio-grab'].includes(name),rescueBlend=journey?(journey.rescueBlend||0):rescue?1:0;const eyeY=effect==='submerged'?.35:effect==='kneel'?.85:1.65-(journey?.kind==='north'?(rescueBlend*(.43+.45*(journey.sink/.665))): .23*rescueBlend);
   let yaw=P.yaw+(warp?Math.sin(tick*13)*(name==='road-collapse'?.085:.018):0),pitch=P.pitch-.12*rescueBlend+(warp?Math.cos(tick*17)*(name==='road-collapse'?.06:.013):0);
   gl.clearColor(.018,.024,.042,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   if(!room||name==='room-open')R.drawSky({yaw,pitch,...sky,photo:name!=='real',time:tick,buf:m.buf});else{gl.useProgram(program);gl.uniform1f(U.skyAnger,0);gl.bindBuffer(gl.ARRAY_BUFFER,m.buf);for(let [n,size,offset] of [['p',3,0],['n',3,12],['col',3,24],['uv',2,36],['kind',1,44]]){let loc=gl.getAttribLocation(program,n);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,size,gl.FLOAT,false,48,offset)}}
-  for(const [name,unit] of [['materials',1],['props',2]]){const a=textures[name],k=name==='materials'?'endingMaterials':'endingProps';gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,a.texture);gl.uniform1i(materialUniform[k],unit);gl.uniform1f(materialUniform[k+'Ready'],a.ready?1:0)}gl.uniform1f(materialUniform.endingTime,tick);gl.uniform1f(materialUniform.endingDay,day?1:0);gl.uniform1f(materialUniform.endingRoom,room?1:0);gl.activeTexture(gl.TEXTURE0+3);gl.bindTexture(gl.TEXTURE_2D,eyeTexture.texture);gl.uniform1i(materialUniform.endingEye,3);gl.uniform1f(materialUniform.endingEyeReady,eyeTexture.ready?1:0);gl.activeTexture(gl.TEXTURE0);gl.uniform3f(U.eye,P.px,eyeY,P.pz);gl.uniform1f(U.yaw,yaw);gl.uniform1f(U.pitch,pitch);gl.uniform1f(U.aspect,c.width/c.height);gl.uniform3f(U.forward,Math.sin(yaw),Math.sin(pitch),Math.cos(yaw));gl.uniform1f(U.lamp,forest?0:room||day?1:P.lamp?1:0);gl.uniform1f(U.red,0);gl.drawArrays(gl.TRIANGLES,0,m.count);
+  for(const [name,unit] of [['materials',1],['props',2]]){const a=textures[name],k=name==='materials'?'endingMaterials':'endingProps';gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,a.texture);gl.uniform1i(materialUniform[k],unit);gl.uniform1f(materialUniform[k+'Ready'],a.ready?1:0)}gl.uniform1f(materialUniform.endingTime,tick);gl.uniform1f(materialUniform.endingDay,day?1:0);gl.uniform1f(materialUniform.endingRoom,room?1:0);gl.activeTexture(gl.TEXTURE0+3);gl.bindTexture(gl.TEXTURE_2D,eyeTexture.texture);gl.uniform1i(materialUniform.endingEye,3);gl.uniform1f(materialUniform.endingEyeReady,eyeTexture.ready?1:0);gl.activeTexture(gl.TEXTURE0+4);gl.bindTexture(gl.TEXTURE_2D,riftTexture.texture);gl.uniform1i(materialUniform.endingRift,4);gl.uniform1f(materialUniform.endingRiftReady,riftTexture.ready?1:0);gl.activeTexture(gl.TEXTURE0);gl.uniform3f(U.eye,P.px,eyeY,P.pz);gl.uniform1f(U.yaw,yaw);gl.uniform1f(U.pitch,pitch);gl.uniform1f(U.aspect,c.width/c.height);gl.uniform3f(U.forward,Math.sin(yaw),Math.sin(pitch),Math.cos(yaw));gl.uniform1f(U.lamp,forest?0:room||day?1:P.lamp?1:0);gl.uniform1f(U.red,0);gl.drawArrays(gl.TRIANGLES,0,m.count);
   if(journey?.kind==='north')riftVisual.draw(activeRifts(journey,P),tick);
+  const stumble=journey?.kind==='north'&&journey.mode==='rescue'&&journey.trap?.age<.36;
   const companion=journey&&journey.mode!=='gone'?[{
-   x:journey.x,z:journey.z,type:journey.mode==='waiting'&&sprites.ready('mio-cry')?'mio-cry':journey.mode==='rescue'?(journey.kind==='north'?'mio-rift':sprites.ready('mio-mud')?'mio-mud':'mio-paddy'):'mio',
-   h:journey.mode==='waiting'&&sprites.ready('mio-cry')?.86:journey.mode==='rescue'?(journey.kind==='north'?1.30:1.48):1.59,heading:journey.heading,
+   x:journey.x,z:journey.z,type:journey.mode==='waiting'&&sprites.ready('mio-cry')?'mio-cry':journey.mode==='rescue'?(journey.kind==='north'?(stumble?'mio':'mio-rift'):sprites.ready('mio-mud')?'mio-mud':'mio-paddy'):'mio',
+   h:journey.mode==='waiting'&&sprites.ready('mio-cry')?.86:journey.mode==='rescue'?(journey.kind==='north'?(stumble?1.59-.24*smooth(0,.36,journey.trap.age):1.30):1.48):1.59,heading:journey.heading,
    y:journey.mode==='rescue'?(journey.kind==='north'?-.04-journey.sink:-.17):journey.mode==='follow'?Math.sin(journey.gait*Math.PI/2)*.009*Math.min(1,journey.pace):journey.mode==='waiting'?Math.sin(journey.time*3.5)*.008:0,
-   pace:journey.pace,gait:journey.gait,ambient:journey.mode==='waiting'?.34:undefined
+   lean:stumble?.22*Math.sin(Math.PI*journey.trap.age/.36):0,pace:journey.pace,gait:journey.gait,ambient:journey.mode==='waiting'?.34:undefined
   }]:[];
   let guide=[];if(name==='forest'&&sprites.ready('soumei')){
    const delta=guideZ===null?0:P.pz-guideZ;guideZ=P.pz;guideGait+=Math.abs(delta)*2.2;

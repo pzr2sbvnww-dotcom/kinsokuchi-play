@@ -12,10 +12,10 @@ export function createRiftVisual(R){
     R.quad(at(-1.27,-1.27,.036),at(1.27,-1.27,.036),at(1.27,1.27,.036),at(-1.27,1.27,.036),base,45);
     // Twisted, tapered ash and torn folds of space rise and curl into the core.
     // Their width and height are modulated by the same appearance envelope.
-    const strands=major?9:4;
+    const strands=major?7:3;
     for(let i=0;i<strands;i++){
-     const a=seed*.17+i*2*Math.PI/strands-time*(.74+i*.013),h=(major?.65:.35)*o.strength;
-     const point=(t,side)=>{const angle=a+2.9*t+.11*Math.sin(time*2+i+t*11),r=1.04-.87*t,width=(.036+.10*Math.sin(Math.PI*t))*side;
+     const a=seed*.17+i*2*Math.PI/strands-time*(.74+i*.013),h=(major?.39:.19)*o.strength;
+     const point=(t,side)=>{const angle=a+2.9*t+.11*Math.sin(time*2+i+t*11),r=1.04-.87*t,width=(.014+.037*Math.sin(Math.PI*t))*side;
       return at(Math.cos(angle)*(r+width),Math.sin(angle)*(r+width),.044+h*Math.sin(Math.PI*t)*(.65+.35*Math.sin(i*4.3)**2));};
      for(let k=0;k<9;k++){const t=k/9,u=(k+1)/9;
       R.quad(point(t,-1),point(t,1),point(u,1),point(u,-1),base,47);
