@@ -1,7 +1,7 @@
 import {RETURN_SPEED,RETURN_RUN_MULTIPLIER} from '../return-road.js?v=20261217-patrol20';
 import {createProgress} from './progress.js';
-import {ROUTES,JUNCTION} from './routes.js?v=20261218-rift1';
-import {createJourney,advanceJourney,pathCenter,FIELD_BRANCH,FIELD_TRAP,LOOP_SHED,beginPursuit,startPursuit,restartPursuit,chaseCaught,trapCompanion,activeRifts} from './journey.js?v=20261218-rift1';
+import {ROUTES,JUNCTION} from './routes.js?v=20261218-rift2';
+import {createJourney,advanceJourney,pathCenter,FIELD_BRANCH,FIELD_TRAP,LOOP_SHED,beginPursuit,startPursuit,restartPursuit,chaseCaught,trapCompanion,activeRifts} from './journey.js?v=20261218-rift2';
 export const dependencies=['dom','dialogue','player-state','story','audio-system'];
 import {playCue} from './sound.js?v=20261217-yard13';
 export function init(ctx){
@@ -66,9 +66,9 @@ export function init(ctx){
     }else{journey=null;delete ui.dataset.journey;fx.dataset.noise='0';staticCanvas.style.opacity='0'}
     setEffect(step.effect);if(step.effect==='quake')playCue('rumble');next();break;
    }
-   case 'line':if(journey?.kind==='north'&&journey.mode==='follow'&&!journey.enemy&&!journey.handVisible){journey.align=0;journey.focus=1.05;}dialogue.show(step.text,{name:step.name,onAdvance:next});break;
+   case 'line':if(journey?.kind==='north'&&journey.mode==='follow'&&!journey.enemy&&!journey.handVisible){journey.align=0;journey.focus=1.05;journey.conversationFacing=true;}dialogue.show(step.text,{name:step.name,onAdvance:next});break;
    case 'walk':if(journey){
-    const conversation=journey.focus>0||journey.focusEnemy>0;
+    const conversation=journey.conversationFacing||journey.focus>0||journey.focusEnemy>0;journey.conversationFacing=false;
     journey.focus=journey.focusEnemy=0;if(journey.handVisible){journey.handVisible=false;setEffect(effect)}
     if(step.chase){P.yaw=0;P.pitch=0;startPursuit(journey,P)}else if(conversation&&journey.kind==='north'&&journey.mode==='follow'){P.yaw=0;P.pitch=0;journey.align=.3;}
    }

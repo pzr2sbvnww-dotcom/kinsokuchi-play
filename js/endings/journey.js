@@ -1,6 +1,6 @@
 // Continuous world coordinates and route-specific motion. Distances are metres.
 export const NORTH_MEET=17.4, NORTH_CHASE=230.4, CHASE_METRES=50.4, NORTH_TRAP=283.6, FIELD_BRANCH=16.2, FIELD_MEET=28, FIELD_TRAP=78.4;
-export const LOOP_SHED=Object.freeze({x:3.55,z:25.5,angle:Math.PI/2,scale:.82,doorX:2.14,approachX:.68});
+export const LOOP_SHED=Object.freeze({x:3.55,z:25.5,angle:Math.PI/2,scale:.82,doorX:2.14,approachX:-.35});
 export const clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n));
 export function smooth(a,b,x){const t=clamp((x-a)/(b-a));return t*t*(3-2*t)}
 export function pathCenter(kind,z){return kind==='north'?Math.sin((z-65)*.075)*.95*smooth(65,240,z):0}
@@ -12,7 +12,7 @@ export function noiseStrength(z,time){
  return Math.min(.24,.038+a*(.05+.15*(a*.55+(1-a*.55)*pulse)));
 }
 export function createJourney(kind){
- return {kind,mode:'waiting',x:kind==='north'?1.12:.66,z:kind==='north'?NORTH_MEET:FIELD_MEET,heading:Math.PI,time:0,pace:0,peak:0,anger:journeyAnger(kind,0),noise:kind==='north'?.055:0,playerZ:null,focus:0,align:0,rescueBlend:0,hand:false,handVisible:false,trap:null,goneAge:0,encroachAnchor:null,gait:0,sink:0,sinkTime:0,encroach:0,enemy:null,focusEnemy:0};
+ return {kind,mode:'waiting',x:kind==='north'?1.12:.66,z:kind==='north'?NORTH_MEET:FIELD_MEET,heading:Math.PI,time:0,pace:0,peak:0,anger:journeyAnger(kind,0),noise:kind==='north'?.055:0,playerZ:null,focus:0,align:0,rescueBlend:0,hand:false,handVisible:false,conversationFacing:false,trap:null,goneAge:0,encroachAnchor:null,gait:0,sink:0,sinkTime:0,encroach:0,enemy:null,focusEnemy:0};
 }
 export function beginPursuit(j,P){
  j.enemy={x:pathCenter('north',P.pz-8),z:P.pz-8,phase:'warning',pace:0,heading:0,gait:0};j.focus=0;j.align=0;j.focusEnemy=1.1;
@@ -35,7 +35,7 @@ export function advanceJourney(j,P,dt,walking){
  if(j.mode==='rescue'&&j.kind==='north'){
   j.sinkTime+=dt;j.sink=.665*smooth(.15,10,j.sinkTime);j.encroach=smooth(.2,10,j.sinkTime);if(j.trap)j.trap.age+=dt;
  }else if(j.mode==='gone'&&j.kind==='north'){j.encroach=smooth(.2,10,j.sinkTime);if(j.trap)j.trap.age+=dt;j.goneAge+=dt;}
- if(j.align>0){const target=Math.atan2(pathCenter(j.kind,P.pz+4)-P.px,4),delta=Math.atan2(Math.sin(target-P.yaw),Math.cos(target-P.yaw)),k=1-Math.exp(-dt*8);P.yaw+=delta*k;j.align=Math.max(0,j.align-dt)}
+ if(j.align>0){const target=Math.atan2(pathCenter(j.kind,P.pz+4)-P.px,4),delta=Math.atan2(Math.sin(target-P.yaw),Math.cos(target-P.yaw)),k=1-Math.exp(-dt*8);P.yaw+=delta*k;P.pitch*=1-k;j.align=Math.max(0,j.align-dt)}
  if(j.focusEnemy>0&&j.enemy){const yaw=Math.atan2(j.enemy.x-P.px,j.enemy.z-P.pz),delta=Math.atan2(Math.sin(yaw-P.yaw),Math.cos(yaw-P.yaw)),k=1-Math.exp(-dt*7);P.yaw+=delta*k;P.pitch*=1-k;j.focusEnemy=Math.max(0,j.focusEnemy-dt)}
  if(j.focus>0){j.heading=Math.atan2(P.px-j.x,P.pz-j.z);const yaw=Math.atan2(j.x-P.px,j.z-P.pz),delta=Math.atan2(Math.sin(yaw-P.yaw),Math.cos(yaw-P.yaw)),k=1-Math.exp(-dt*5);P.yaw+=delta*k;P.pitch+=((j.mode==='rescue'?-.28:-.07)-P.pitch)*k;j.focus=Math.max(0,j.focus-dt)}
  if(j.mode!=='follow'){j.pace=0;return}

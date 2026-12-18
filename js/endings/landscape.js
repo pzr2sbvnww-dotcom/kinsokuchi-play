@@ -1,7 +1,7 @@
 import {endingSky} from './sky-palette.js';
 import {createEndingSprites} from './sprites.js?v=20261218-memory3';
-import {NORTH_TRAP,FIELD_TRAP,FIELD_MEET,pathCenter,smooth,landscapeFor,activeRifts,encroachedScarecrow,LOOP_SHED} from './journey.js?v=20261218-rift1';
-import {createRiftVisual} from './rift-visual.js?v=20261218-rift1';
+import {NORTH_TRAP,FIELD_TRAP,FIELD_MEET,pathCenter,smooth,landscapeFor,activeRifts,encroachedScarecrow,LOOP_SHED} from './journey.js?v=20261218-rift2';
+import {createRiftVisual} from './rift-visual.js?v=20261218-rift2';
 // Small, lazy-built scene meshes. The existing renderer owns the GPU program.
 // No original terrain or room buffers are mutated.
 export const dependencies=['renderer','terrain','farmhouse-interior'];
