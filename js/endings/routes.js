@@ -1,11 +1,11 @@
 // Each route is independent. Only this catalogue knows how to select it.
-import {END01} from './end01.js?v=20261218-art3';
-import {END02} from './end02.js?v=20261218-art3';
-import {LEFT} from './left.js?v=20261218-art3';
-import {END03} from './end03.js?v=20261218-art3';
-import {END04} from './end04.js?v=20261218-art3';
-import {END05} from './end05.js?v=20261218-art3';
-import {END06} from './end06.js?v=20261218-art3';
+import {END01} from './end01.js?v=20261218-flow1';
+import {END02} from './end02.js?v=20261218-flow1';
+import {LEFT} from './left.js?v=20261218-flow1';
+import {END03} from './end03.js?v=20261218-flow1';
+import {END04} from './end04.js?v=20261218-flow1';
+import {END05} from './end05.js?v=20261218-flow1';
+import {END06} from './end06.js?v=20261218-flow1';
 export const ROUTES={'01':END01,'02':END02,'03':END03,'04':END04,'05':END05,'06':END06,left:LEFT};
 export const JUNCTION=[
  ['01','真っ直ぐ進む。','暗闇の奥まで農道が真っ直ぐ続いている。'],

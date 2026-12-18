@@ -1,6 +1,7 @@
 import {RETURN_SPEED,RETURN_RUN_MULTIPLIER} from '../return-road.js?v=20261217-patrol20';
 import {createProgress} from './progress.js';
-import {ROUTES,JUNCTION} from './routes.js?v=20261218-art3';
+import {ROUTES,JUNCTION} from './routes.js?v=20261218-flow1';
+import {createJourney,advanceJourney,pathCenter,FIELD_BRANCH,NORTH_TRAP,FIELD_TRAP} from './journey.js?v=20261218-flow1';
 export const dependencies=['dom','dialogue','player-state','story','audio-system'];
 import {playCue} from './sound.js?v=20261217-yard13';
 export function init(ctx){
@@ -8,9 +9,11 @@ export function init(ctx){
  const ui=$('endingUI'), buttons=$('endingOptions'), title=$('endingTitle'), detail=$('endingDetail'), fx=$('endingFX');
  let storage;try{storage=globalThis.localStorage}catch{}
  const progress=createProgress(storage);
- let shedKnocked=false;let phase='idle',queue=[],at=0,current=null,elapsed=0,held=false,scene='road',effect='',lineAt=0,moved=0,surveyAt=0,surveyFocus=0,surveyYaw=0,surveyPitch=0;
+ let shedKnocked=false;let phase='idle',queue=[],at=0,current=null,elapsed=0,held=false,scene='road',effect='',lineAt=0,moved=0,stepStartZ=0,journey=null;
+ const staticCanvas=document.createElement('canvas');staticCanvas.id='endingStatic';staticCanvas.width=112;staticCanvas.height=180;const staticCtx=staticCanvas.getContext?.('2d');const staticPixels=staticCtx?.createImageData?.(112,180);let staticClock=0,staticSeed=881;
+ function updateStatic(dt){const a=journey?.kind==='north'&&effect!=='black'&&effect!=='closed'?journey.noise:0;fx.dataset.noise=a.toFixed(3);staticCanvas.style.opacity=String(a);if(!staticCtx||!staticPixels||a<.001)return;staticClock+=dt;if(staticClock<.085)return;staticClock=0;const pixels=staticPixels.data;for(let y=0;y<180;y++){const band=(y+Math.floor((journey?.time||0)*16))%47<2?50:0;for(let x=0;x<112;x++){staticSeed=(Math.imul(staticSeed,1664525)+1013904223)>>>0;const i=(y*112+x)*4,v=Math.min(255,(staticSeed>>>24)+band);pixels[i]=pixels[i+1]=pixels[i+2]=v;pixels[i+3]=255}}staticCtx.putImageData(staticPixels,0,0)}
  function setEffect(value){effect=value;fx.dataset.effect=value;
-  fx.replaceChildren();if(value==='eyes'){
+  fx.replaceChildren();if(journey?.kind==='north')fx.appendChild(staticCanvas);if(value==='eyes'){
    const eyes=[[50,10,33,-8],[13,19,23,9],[85,23,29,-7],[30,35,14,12],[69,34,20,-11],[94,5,16,6],[6,3,12,0],[49,45,10,-4],[77,49,8,8]];
    for(let i=0;i<eyes.length;i++){const [x,y,w,r]=eyes[i],el=document.createElement('span');el.className='ending-eye';el.setAttribute?.('aria-hidden','true');Object.assign(el.style,{left:x+'%',top:y+'%',width:w+'vw',transform:'translate(-50%,-50%) rotate('+r+'deg)',animationDelay:(i*.67)+'s',animationDuration:(5.2+i*.43)+'s'});fx.appendChild(el)}
   }
@@ -23,33 +26,35 @@ export function init(ctx){
     b.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault?.();held=true}};b.onkeyup=()=>held=false;
    }else b.onclick=()=>{if(P.active&&!b.disabled)o.run?.()};buttons.appendChild(b)}
  }
- function surveyPanel(step){
-  const target=step.targets[surveyAt];surveyFocus=0;
-  if(!target){P.yaw=surveyYaw;P.pitch=surveyPitch;next();return}
-  const yaw=Math.atan2(target.x-P.px,target.z-P.pz);const description=target.hint;
-  panel('',description,[{label:'確かめる',disabled:true,run:()=>{surveyAt++;surveyPanel(step)}}]);
-  ui.dataset.targetBearing=String(yaw);ui.dataset.focusReady='false';
- }
  function lock(on){ctx.story.setDialogueLock(on)}
- function reset(){shedKnocked=false;phase='idle';ui.dataset.step='idle';queue=[];current=null;held=false;clearUI();dialogue.clear();setEffect('');fx.style.display='none';fx.style.opacity='1';scene='road';elapsed=0;lock(false)}
+ function reset(){journey=null;delete ui.dataset.journey;fx.dataset.noise='0';staticCanvas.style.opacity='0';shedKnocked=false;phase='idle';ui.dataset.step='idle';queue=[];current=null;held=false;clearUI();dialogue.clear();setEffect('');fx.style.display='none';fx.style.opacity='1';scene='road';elapsed=0;lock(false)}
  function open({preservePose=false}={}){reset();if(!preservePose){P.px=0;P.pz=0;P.yaw=0;P.pitch=0}scene=preservePose?'yard':'junction';phase='junction';ui.dataset.scene=scene;ui.dataset.step='junction';lock(true);fx.style.display='block';const routes=JUNCTION.map(([id,label,description])=>({id,label,description,disabled:!ROUTES[id],run:()=>start(id)}));
   routes.push({id:'06',label:progress.unlocked?'古民家に戻る。':'？？？？',description:progress.unlocked?'宗明の帰りを待つことにする。':'5種類のエンディングに到達すると解放されます。 '+progress.count+'/5',disabled:!progress.unlocked||!ROUTES['06'],run:()=>start('06')});
   panel('どの道を進む？',preservePose?'画面をドラッグして道を見渡す。':'',routes);
  }
  function introduce({preservePose=false}={}){reset();phase='introduction';scene=preservePose?'yard':'junction';lock(true);const thoughts=['…………。','……待てよ。','あの日記……。','ここから出ようとした人たちがいたんだ。','……何か、手掛かりになるかもしれない。','もう一度、思い出してみよう……。'];let i=0;function advance(){if(i>=thoughts.length){open({preservePose});return}dialogue.show(thoughts[i++],{name:'主人公',onAdvance:advance})}advance()}
- function start(id,{test=false}={}){if(!ROUTES[id]||(id==='06'&&!test&&!progress.unlocked))return false;phase='route';queue=[...ROUTES[id]];at=0;P.yaw=0;P.pitch=0;P.px=0;P.pz=0;fx.style.display='block';next();return true}
- function next(){dialogue.clear();clearUI();held=false;elapsed=0;lineAt=0;moved=0;current=queue[at++];if(!current){open();return}const step=current;ui.dataset.step=step.type;ui.dataset.scene=scene;lock(true);
+ function start(id,{test=false,preservePose=false}={}){if(!ROUTES[id]||(id==='06'&&!test&&!progress.unlocked))return false;phase='route';queue=[...ROUTES[id]];at=0;if(!preservePose){journey=null;P.yaw=0;P.pitch=0;P.px=0;P.pz=id==='03'?FIELD_BRANCH:0;}fx.style.display='block';next();return true}
+ function next(){dialogue.clear();clearUI();held=false;elapsed=0;lineAt=0;moved=0;stepStartZ=P.pz;current=queue[at++];if(!current){open();return}const step=current;ui.dataset.step=step.type;ui.dataset.scene=scene;lock(true);
   switch(step.type){
-   case 'scene':scene=step.name;ui.dataset.scene=scene;setEffect(step.effect);if(step.effect==='quake')playCue('rumble');if(step.reset!==false){P.px=0;P.pz=0;P.yaw=step.yaw||0;P.pitch=step.pitch||0}next();break;
+   case 'scene':{
+    scene=step.name;ui.dataset.scene=scene;
+    if(step.reset!==false){P.px=0;P.pz=0;P.yaw=step.yaw||0;P.pitch=step.pitch||0}
+    if(step.journey){
+     if(journey?.kind!==step.journey)journey=createJourney(step.journey);
+     if(step.mio&&step.mio!==journey.mode){journey.mode=step.mio;journey.pace=0;if(step.mio==='rescue'){const z=step.journey==='north'?NORTH_TRAP:FIELD_TRAP;journey.z=z;journey.x=pathCenter(step.journey,z)+(step.journey==='north'?.12:.05);journey.heading=Math.PI;journey.focus=1.0}else if(step.mio==='rescued'){journey.heading=Math.PI;journey.focus=.8}}
+     if(scene==='mio-road'||scene==='field-mio')journey.focus=1.0;
+     ui.dataset.journey=journey.kind;
+    }else{journey=null;delete ui.dataset.journey;fx.dataset.noise='0';staticCanvas.style.opacity='0'}
+    setEffect(step.effect);if(step.effect==='quake')playCue('rumble');next();break;
+   }
    case 'line':dialogue.show(step.text,{name:step.name,onAdvance:next});break;
-   case 'walk':lock(false);panel('',step.hint,step.shed?[{label:'小屋の扉を開ける',run:()=>{if(shedKnocked)return;shedKnocked=true;playCue('doorbang');setEffect('quake');setTimeout(()=>{if(current===step)setEffect('')},550);panel('', '……開かない。中から何かが叩いている。',[]);ui.style.pointerEvents='none'}}]:[]);ui.style.pointerEvents=step.shed?'auto':'none';break;
+   case 'walk':if(journey)journey.focus=0;lock(false);panel('',step.hint,step.shed?[{label:'小屋の扉を開ける',run:()=>{if(shedKnocked)return;shedKnocked=true;playCue('doorbang');setEffect('quake');setTimeout(()=>{if(current===step)setEffect('')},550);panel('', '……開かない。中から何かが叩いている。',[]);ui.style.pointerEvents='none'}}]:[]);ui.style.pointerEvents=step.shed?'auto':'none';break;
    case 'wait':case 'auto':break;
    case 'cue':playCue(step.sound);next();break;
    case 'action':panel('',step.hint,[{label:step.label,run:next}]);break;
    case 'hold':panel('',step.feedback==='grip'?'長押しして手を離さない': '',[{label:step.label,hold:true}]);break;
-   case 'survey':lock(false);surveyAt=0;surveyYaw=P.yaw;surveyPitch=P.pitch;surveyPanel(step);break;
    case 'explore':{const visited=new Set();function showItems(){panel('自室を調べる','',step.items.map(([label,text])=>({label,description:visited.has(label)?'調べた':'' ,run:()=>{visited.add(label);clearUI();dialogue.show(text,{name:'主人公',onAdvance:showItems})}})).concat({label:'休む',run:next}));}showItems();break}
-   case 'choice':panel('どうする？','',step.options.map(([id,label,description])=>({id,label,description,disabled:!ROUTES[id],run:()=>start(id)})));break;
+   case 'choice':panel('どうする？','',step.options.map(([id,label,description])=>({id,label,description,disabled:!ROUTES[id],run:()=>start(id,{preservePose:id==='03'&&journey?.kind==='field'})})));break;
    case 'end':phase='finale';setEffect('black');queue=step.lines.map(text=>({type:'line',name:'',text}));queue.push({type:'result',id:step.id,title:step.title});at=0;next();break;
    case 'result':progress.record(step.id);phase='result';panel('ENDING '+step.id+' '+step.title,'到達 '+progress.count+'/5',[{label:'分岐からやり直す',run:open},{label:'タイトルに戻る',run:()=>globalThis.location?.reload()}]);break;
    default:throw Error('Unknown ending step '+step.type);
@@ -65,17 +70,11 @@ export function init(ctx){
    // Give the final segment enough room to finish even when it begins away from the origin.
    const beforeX=P.px,beforeZ=P.pz,width=scene.startsWith('field')?.38:1.2;
    const dz=Math.min(forward*dt*speed,Math.max(0,(step.seconds-moved)*RETURN_SPEED));
-   if(Math.hypot(f,side)>.15){P.px=Math.max(-width,Math.min(width,P.px+strafe*dt*speed));P.pz=Math.max(-2,P.pz+dz);moved+=Math.max(0,P.pz-beforeZ)/RETURN_SPEED}
+   if(Math.hypot(f,side)>.15){P.pz=Math.max(-2,P.pz+dz);const center=journey?pathCenter(journey.kind,P.pz):0;P.px=Math.max(center-width,Math.min(center+width,P.px+strafe*dt*speed));if(journey)moved=Math.max(0,P.pz-stepStartZ)/RETURN_SPEED;else moved+=Math.max(0,P.pz-beforeZ)/RETURN_SPEED}
    walking=Math.hypot(P.px-beforeX,P.pz-beforeZ)>1e-6;
    if(moved>=step.seconds-1e-8){next();walking=false}
   }else if(step.type==='auto'){P.pz+=dt*step.speed;elapsed+=dt;walking=true;if(elapsed>=step.seconds)next()}else if(step.type==='wait'){elapsed+=dt;if(elapsed>=step.seconds)next()}
-  else if(step.type==='survey'){
-   const target=step.targets[surveyAt],bearing=Math.atan2(target.x-P.px,target.z-P.pz);
-   const delta=Math.atan2(Math.sin(P.yaw-bearing),Math.cos(P.yaw-bearing));
-   surveyFocus=Math.abs(delta)<.44?Math.min(.55,surveyFocus+dt):0;
-   const ready=surveyFocus>=.55;ui.dataset.focusReady=String(ready);if(buttons.children[0])buttons.children[0].disabled=!ready;
-   detail.textContent=target.hint+(ready?'\n視認した。':Math.abs(delta)>.44?(delta<0?'\n右を向く':'\n左を向く'):'\nそのまま見つめる');
-  }else if(step.type==='hold'){
+  else if(step.type==='hold'){
    // The hold itself keeps its real-time duration. At completion the player
    // can release; any spoken lines still need their individual taps.
    if(elapsed>=step.seconds){if(!dialogue.pending)next()}
@@ -86,8 +85,9 @@ export function init(ctx){
    }else if(elapsed>0){if(step.feedback==='grip')elapsed=Math.max(0,elapsed-dt*.7);else{elapsed=0;setEffect('')}}
    if(current===step&&step.feedback==='grip'){const pct=Math.round(elapsed/step.seconds*100);ui.dataset.grip=String(pct);detail.textContent=(held?'手を握りしめる…':'手が滑っていく…')+'  '+pct+'%';}
   }
+  if(journey)advanceJourney(journey,P,dt,walking);updateStatic(dt);
   dialogue.update(dt);
   audio.ksTick({live:!['black','closed','eyes','silent','quake','submerged'].includes(effect)&&scene!=='black'&&!scene.startsWith('room'),moving:walking,fast:walking&&fast,chasing:false,inside:false,modal:!walking,holding:false},dt);
  }
- return Object.freeze({open,introduce,start,reset,update,get active(){return phase!=='idle'},get phase(){return phase},get scene(){return scene},get effect(){return effect},get step(){return current?.type||''},get count(){return progress.count},get unlocked(){return progress.unlocked}});
+ return Object.freeze({open,introduce,start,reset,update,get active(){return phase!=='idle'},get phase(){return phase},get scene(){return scene},get journey(){return journey},get effect(){return effect},get step(){return current?.type||''},get count(){return progress.count},get unlocked(){return progress.unlocked}});
 }

@@ -11,6 +11,5 @@ export const cue=(sound)=>({type:'cue',sound});
 export const wait=seconds=>({type:'wait',seconds});
 export const action=(label,hint='')=>({type:'action',label,hint});
 export const hold=(label,seconds,lines=[],effect='closed',options={})=>({type:'hold',label,seconds,lines,effect,...options});
-export const survey=(targets)=>({type:'survey',targets});
 export const choice=options=>({type:'choice',options});
 export const ending=(id,title,lines)=>({type:'end',id,title,lines});

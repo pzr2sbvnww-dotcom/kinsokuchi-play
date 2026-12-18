@@ -27,7 +27,7 @@ export function createEndingSprites(R){
   for(const o of list){const dx=o.x-P.px,dz=o.z-P.pz,d=Math.hypot(dx,dz);if(d<.18||d>42)continue;
    const front=dx*Math.sin(o.heading||0)+dz*Math.cos(o.heading||0)<=0,f=assets[o.type+'-'+(front?'front':'back')]||assets[o.type+'-front'];if(!f?.ready)continue;
    const beam=(dx*Math.sin(yaw)+dz*Math.cos(yaw))/Math.max(.01,d);if(beam<.18)continue;
-   const l=day?.73:Math.min(1,(o.type==='soumei'?.54:o.type.startsWith('mio-')?.27:.16)*Math.max(.18,1-d/45)+(P.lamp&&beam>.79?.86/(1+d*d*.019):0));
+   const l=day?.73:Math.min(1,(o.ambient??(o.type==='soumei'?.54:o.type.startsWith('mio-')?.27:.16))*Math.max(.18,1-d/45)+(P.lamp&&beam>.79?.86/(1+d*d*.019):0));
    gl.bindTexture(gl.TEXTURE_2D,f.texture);gl.uniform3f(u.anchor,o.x,o.y||0,o.z);gl.uniform1f(u.h,o.h);gl.uniform1f(u.w,o.h*f.ratio);gl.uniform1f(u.light,l);gl.drawArrays(gl.TRIANGLES,0,6);
   }
  }

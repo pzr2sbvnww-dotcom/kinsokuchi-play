@@ -1,5 +1,6 @@
 import {endingSky} from './sky-palette.js';
-import {createEndingSprites} from './sprites.js?v=20261218-art4';
+import {createEndingSprites} from './sprites.js?v=20261218-flow1';
+import {NORTH_TRAP,FIELD_TRAP,FIELD_MEET,pathCenter,smooth,landscapeFor} from './journey.js?v=20261218-flow1';
 // Small, lazy-built scene meshes. The existing renderer owns the GPU program.
 // No original terrain or room buffers are mutated.
 export const dependencies=['renderer','terrain'];
@@ -12,6 +13,7 @@ export function init(ctx){
  }
  const materialUniform=Object.fromEntries(['endingMaterials','endingProps','endingMaterialsReady','endingPropsReady','endingTime','endingDay','endingRoom'].map(k=>[k,gl.getUniformLocation(program,k)]));
  function build(name){
+  const north=name==='road-journey',field=name==='field-journey',extent=north?185:field?128:100;
   const old=R.arr;R.arr=[];const actors=[];let seed=1983;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
   const q=R.quad,t=R.tri;
   function box(x,y,z,w,h,d,col,k=2){const a=[x-w/2,y,z-d/2],b=[x+w/2,y,z-d/2],cc=[x+w/2,y,z+d/2],e=[x-w/2,y,z+d/2],A=[a[0],y+h,a[2]],B=[b[0],y+h,b[2]],C=[cc[0],y+h,cc[2]],E=[e[0],y+h,e[2]];q(a,b,B,A,col,k);q(b,cc,C,B,col,k);q(cc,e,E,C,col,k);q(e,a,A,E,col,k);q(A,B,C,E,col,k)}
@@ -38,16 +40,16 @@ export function init(ctx){
    box(x-.13,0,z,.14,h*.43,.17,wood);box(x+.13,0,z,.14,h*.43,.17,wood);
    box(x,h*.41,z,.44,h*.37,.21,[.25,.22,.17],4);box(x,h*.67,z,1.16,.12,.16,wood,4);orb(x,h*.87,z,.16,.21,.15,[.35,.28,.15],4);tube(x,h*1.045,z,.26,.035,[.45,.33,.15],.26);tube(x,h*1.07,z,.145,.12,[.46,.34,.17],.10);
   }
-  function ground(col=dirt,k=32){q([-80,-.03,-35],[-80,-.03,100],[80,-.03,100],[80,-.03,-35],col,k)}
+  function ground(col=dirt,k=32){q([-80,-.03,-35],[-80,-.03,extent+10],[80,-.03,extent+10],[80,-.03,-35],col,k)}
   const warped=['road-warning','road-wrath','road-collapse','road-rift','road-aftershock'].includes(name)||name.startsWith('road-loop');
-  const center=z=>warped?Math.sin(z*.19)*(.35+Math.min(1.1,Math.max(0,z)*.025)):0;
-  function road(width=1.4,k=30){for(let z=-35;z<100;z+=1.5){
-   const edge=(v,sign)=>center(v)+sign*(width+.055*Math.sin(v*1.9+sign)+.025*Math.cos(v*3.1));
+  const center=z=>north?pathCenter('north',z):warped?Math.sin(z*.19)*(.35+Math.min(1.1,Math.max(0,z)*.025)):0;
+  function road(width=1.4,k=30){for(let z=-35;z<extent;z+=1.5){
+   const edge=(v,sign)=>center(v)+sign*(width+(field?.33*(1-smooth(1.1,3.7,Math.abs(v-FIELD_MEET)))-.055*smooth(42,75,v):0)+.055*Math.sin(v*1.9+sign)+.025*Math.cos(v*3.1));
    q([edge(z,-1),0,z],[edge(z+1.5,-1),0,z+1.5],[edge(z+1.5,1),0,z+1.5],[edge(z,1),0,z],[.33,.33,.30],k);
   }}
-  function fissure(){
-   const edge=(z,side)=>center(z)+.09*Math.sin(z*7)+.16*Math.sin(z*2.1)+side*(.13+.56*Math.max(0,1-Math.abs(z-3.5)/8));
-   for(let z=.7;z<20;z+=.22){const e=z+.22;
+  function fissure(start=.7,end=20,peak=3.5){
+   const edge=(z,side)=>center(z)+.09*Math.sin(z*7)+.16*Math.sin(z*2.1)+side*((north?.025+.13*smooth(start,peak,z):.13)+.56*Math.max(0,1-Math.abs(z-peak)/8));
+   for(let z=start;z<end;z+=.22){const e=z+.22;
     q([edge(z,-1),.023,z],[edge(e,-1),.023,e],[edge(e,1),.023,e],[edge(z,1),.023,z],[.004,.002,.006],8);
     for(const sign of [-1,1]){
      const a=edge(z,sign),b=edge(e,sign),w=.06+rand()*.09;
@@ -56,9 +58,10 @@ export function init(ctx){
     }
    }
   }
-  function rice(dry=false){for(let i=0;i<1350;i++){
-   let z=-10+rand()*76,x=center(z)+(i%2?-1:1)*((name.startsWith('field')?.68:1.65)+rand()*14),h=(name.startsWith('field')?.63:.44)+rand()*.42;
-   if(textures.props.ready){crossCard(x,-.015,z,h*1.05,h,dry?41:40,rand()*Math.PI);continue}
+  function rice(dry=false){for(let i=0;i<(north?2550:field?2100:1350);i++){
+   let z=-10+rand()*(north?190:field?138:76),x=center(z)+(i%2?-1:1)*((name.startsWith('field')?.68:1.65)+rand()*14),h=(name.startsWith('field')?.63:.44)+rand()*.42;
+   if(field)h*=1-.27*smooth(45,78,z);
+   if(textures.props.ready){crossCard(x,-.015,z,h*1.05,h,dry||(field&&Math.sin(i*13.43)>.86&&z>56)?41:40,rand()*Math.PI);continue}
    for(let a=0;a<3;a++){const dx=(rand()-.5)*.6,dz=(rand()-.5)*.6;t([x-.025,0,z],[x+.025,0,z],[x+dx,h,z+dz],dry?[.34,.27,.13]:grass,1)}
   }}
   function pole(x,z,tilt=0){
@@ -70,7 +73,7 @@ export function init(ctx){
    box(top,5.8,z,1.2,.12,.12,wood);if(name==='real')box(x-.55,5.5,z,.3,.14,.26,[.96,.82,.51],8);
    return {x:top,z}
   }
-  function wires(a,b){for(const side of [-.39,.39])for(let j=0;j<16;j++){const f=j/16,g=(j+1)/16,curve=t=>[a.x+(b.x-a.x)*t+side,5.84-(warped?1.05:.62)*4*t*(1-t),a.z+(b.z-a.z)*t],p=curve(f),r=curve(g);
+  function wires(a,b){for(const side of [-.39,.39])for(let j=0;j<16;j++){const f=j/16,g=(j+1)/16,curve=t=>[a.x+(b.x-a.x)*t+side,5.84-(north?.62+.43*smooth(34,100,(a.z+b.z)/2):warped?1.05:.62)*4*t*(1-t),a.z+(b.z-a.z)*t],p=curve(f),r=curve(g);
     q(p,r,[r[0],r[1]-.023,r[2]],[p[0],p[1]-.023,p[2]],[.055,.038,.036],8)
    }}
   function hut(x,z,modern=false){let col=modern?[.56,.52,.48]:wood;box(x,0,z,3,2.1,3,col,modern?34:33);t([x-1.75,2.1,z-1.75],[x+1.75,2.1,z-1.75],[x,3.2,z-1.75],wood);q([x-1.75,2.1,z-1.75],[x,3.2,z-1.75],[x,3.2,z+1.75],[x-1.75,2.1,z+1.75 ],[.15,.15,.14],35);q([x,3.2,z-1.75],[x+1.75,2.1,z-1.75],[x+1.75,2.1,z+1.75],[x,3.2,z+1.75 ],[.15,.15,.14],35);box(x,0,z-1.51,.65,1.5,.04,[.07,.06,.04]);if(modern)box(x-.86,1,z-1.54,.6,.57,.02,[.91,.72,.35],8)}
@@ -151,7 +154,26 @@ export function init(ctx){
    else if(name.startsWith('village')){ground([.36,.29,.21],31);road(1.1,31);rice(true);
    for(let i=0;i<280;i++){const x=(i%2?-1:1)*(1.4+rand()*9),z=rand()*58;const col=[.12,.085,.05];t([x,.003,z],[x+.08,.004,z+.64],[x+.18,.003,z+.25],col,8)}for(let i=0;i<8;i++){villageHut((i%2?-1:1)*(4+rand()*3),8+i*5,.85+rand()*.34);actor((rand()-.5)*5,4+i*3,'villager',true)}actor(-2.5,8.5,'villager-crouch');tube(2.1,.01,8,.23,.12,[.27,.18,.11],.28,33);orb(2.1,.12,8,.21,.035,.21,[.04,.026,.018],8)}
    else if(name.startsWith('shrine')){ground(dirt,37);road(1.1,36);torii(7);shrineHall(18);jizo(-2.2,9);for(let i=0;i<30;i++)jizo((i%2?-1:1)*(1.85+rand()*2.5),3+i*.85);forest();if(name==='shrine-statue')jizo(0,3.5)}
-   else{ground(name.startsWith('field')?[.12,.19,.22]:grass,name.startsWith('field')?39:32);road(name.startsWith('field')?.48:1.4,name.startsWith('field')?32:30);rice();let prev=null;for(let z=8;z<80;z+=15){const p=pole(center(z)+1.85,z,warped?Math.sin(z*.74)*(.4+Math.min(z*.03,1.1)):0);if(prev)wires(prev,p);prev=p}
+   else{ground(name.startsWith('field')?[.12,.19,.22]:grass,name.startsWith('field')?39:32);road(name.startsWith('field')?.48:1.4,name.startsWith('field')?32:30);rice();let prev=null;for(let z=8;z<(north||field?extent:80);z+=15){const p=pole(center(z)+1.85,z,north?Math.sin(z*.74)*1.55*smooth(36,100,z):warped?Math.sin(z*.74)*(.4+Math.min(z*.03,1.1)):0);if(prev)wires(prev,p);prev=p}
+    // One mesh for every phase of the walk. The geometry is ordered in space,
+    // not spawned on a dialogue or scene-name change.
+    if(north){
+     const groups=[{z:45,n:1,side:-1},{z:58,n:2,side:1},{z:75,n:3},{z:94,n:5},{z:116,n:6},{z:145,n:9}];
+     for(const group of groups){for(let i=0;i<group.n;i++){
+      const z=group.z+(rand()-.5)*11,side=group.side|| (i%2?-1:1),a=smooth(42,125,z);
+      const x=center(z)+side*(5.3+rand()*(10-4*a));
+      minka(x,z,(rand()-.5)*(.32+2.15*a),.76+rand()*.47);
+      const num=1+Math.floor(a*3.5);for(let j=0;j<num;j++){const zz=z+(rand()-.5)*10,xx=center(zz)+(rand()<.5?-1:1)*(1.9+rand()*6.8);scarecrow(xx,zz,1.45+rand()*.48,rand()*Math.PI*2)}
+     }}
+     for(let z=47;z<168;z+=5.8){const a=smooth(42,105,z),side=Math.sin(z*1.7)>0?1:-1;scarecrow(center(z)+side*(2.2+rand()*4.0),z+rand()*2,1.5+rand()*.3,Math.PI*(1-a)+rand()*a*6.28)}
+     fissure(76,128,NORTH_TRAP);
+    }
+    if(field){
+     // Reflections become more irregular and the narrow mud bank becomes damaged
+     // toward the fixed rupture. Small dark wet seams lead into the opening.
+     for(let i=0;i<42;i++){const z=53+i*.66,a=smooth(53,FIELD_TRAP,z),x=(rand()-.5)*.56;t([x,.014,z],[x+.015+a*.06,.014,z+.10],[x+(.14+rand()*.12)*a,.014,z+.31],[.019,.014,.019],8)}
+     const z=FIELD_TRAP;for(let i=0;i<28;i++){const a=i*Math.PI*2/28,b=(i+1)*Math.PI*2/28,r=.72+.085*Math.sin(a*7),r2=.72+.085*Math.sin(b*7);t([.05,.028,z],[.05+Math.cos(a)*r,.028,z+Math.sin(a)*.60],[.05+Math.cos(b)*r2,.028,z+Math.sin(b)*.60],[.005,.003,.006],8)}
+    }
     if(name==='junction'){
       for(let i=0;i<3;i++){const x=i===0?12:i===1?-12:-7,z=i===2?23:8,w=i===1?.45:1.1;const a=[-w,.025,2],b=[w,.025,2],d=[x-w,.025,z],e=[x+w,.025,z];q(a,b,e,d,[.3,.28,.24],4)}
       hut(3.4,3.5);torii(17);
@@ -163,8 +185,8 @@ export function init(ctx){
     if(name==='field-player-grab')actor(.12,2.6,'mio');
     if(name==='field-mio-grab'||name==='field-player-grab'||name==='field-underwater'){for(let i=0;i<18;i++){const a=i*Math.PI*2/18,b=a+.35;t([0,.024,2.65],[Math.cos(a)*.65,.025,2.65+Math.sin(a)*.52],[Math.cos(b)*.62,.025,2.65+Math.sin(b)*.51],[.005,.003,.006],8)}}
     if(name.startsWith('road-loop')||['road-wrath','road-collapse','road-rift','road-aftershock'].includes(name)){
-     const dense=name==='road-loop-dense',loop=name.startsWith('road-loop'),count=dense?23:loop?11:6;
-     const clusters=dense?[7,14,19,34,46,58]:[11,24,43];
+     const dense=name==='road-loop-dense'||name==='road-loop-journey',loop=name.startsWith('road-loop'),count=dense?23:loop?11:6;
+     const clusters=name==='road-loop-journey'?[14,23,32,42,56,69]:dense?[7,14,19,34,46,58]:[11,24,43];
      for(let i=0;i<count;i++){
       const z=clusters[i%clusters.length]+(rand()-.5)*(dense?12:9),side=rand()<.5?-1:1,
       x=center(z)+side*(4.7+rand()*(dense?10:7));
@@ -181,16 +203,16 @@ export function init(ctx){
    const buf=gl.createBuffer(),count=R.arr.length/12;gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(R.arr),gl.STATIC_DRAW);return {buf,count,actors};
   }finally{R.arr=old}
  }
- function draw(name,P,effect,tick=0){
-  if(name==='black')return;const key=['mio','scarecrow','mio-rift','mio-paddy','soumei','villager-fallen','villager-crouch'].map(x=>Number(sprites.ready(x))).join('')+Number(textures.props.ready);let m=cache.get(name);if(!m||m.key!==key){if(m)gl.deleteBuffer(m.buf);m=build(name);m.key=key;cache.set(name,m)}
-  const sky=endingSky(name);
+ function draw(name,P,effect,tick=0,journey=null){
+  if(name==='black')return;const meshName=journey?landscapeFor(journey.kind):name==='road-loop'||name==='road-loop-dense'?'road-loop-journey':name;const key=['mio','scarecrow','mio-rift','mio-paddy','soumei','villager-fallen','villager-crouch'].map(x=>Number(sprites.ready(x))).join('')+Number(textures.props.ready);let m=cache.get(meshName);if(!m||m.key!==key){if(m)gl.deleteBuffer(m.buf);m=build(meshName);m.key=key;cache.set(meshName,m)}
+  const sky=endingSky(name);if(journey)sky.anger=journey.anger;
   const room=name.startsWith('room')||name.startsWith('house'),day=name.startsWith('village'),forest=name.startsWith('forest')||name.startsWith('tree'),warp=effect==='rift'||effect==='quake';
-  const rescue=['road-collapse','road-rift','field-mio-grab'].includes(name);const eyeY=effect==='submerged'?.35:effect==='kneel'?.85:rescue?1.42:1.65;
-  let yaw=P.yaw+(warp?Math.sin(tick*13)*(name==='road-collapse'?.085:.018):0),pitch=P.pitch-(rescue?.12:0)+(warp?Math.cos(tick*17)*(name==='road-collapse'?.06:.013):0);
+  const rescue=['road-collapse','road-rift','field-mio-grab'].includes(name),rescueBlend=journey?(journey.rescueBlend||0):rescue?1:0;const eyeY=effect==='submerged'?.35:effect==='kneel'?.85:1.65-.23*rescueBlend;
+  let yaw=P.yaw+(warp?Math.sin(tick*13)*(name==='road-collapse'?.085:.018):0),pitch=P.pitch-.12*rescueBlend+(warp?Math.cos(tick*17)*(name==='road-collapse'?.06:.013):0);
   gl.clearColor(.018,.024,.042,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   if(!room||name==='room-open')R.drawSky({yaw,pitch,...sky,photo:name!=='real',time:tick,buf:m.buf});else{gl.useProgram(program);gl.uniform1f(U.skyAnger,0);gl.bindBuffer(gl.ARRAY_BUFFER,m.buf);for(let [n,size,offset] of [['p',3,0],['n',3,12],['col',3,24],['uv',2,36],['kind',1,44]]){let loc=gl.getAttribLocation(program,n);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,size,gl.FLOAT,false,48,offset)}}
   for(const [name,unit] of [['materials',1],['props',2]]){const a=textures[name],k=name==='materials'?'endingMaterials':'endingProps';gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,a.texture);gl.uniform1i(materialUniform[k],unit);gl.uniform1f(materialUniform[k+'Ready'],a.ready?1:0)}gl.uniform1f(materialUniform.endingTime,tick);gl.uniform1f(materialUniform.endingDay,day?1:0);gl.uniform1f(materialUniform.endingRoom,room?1:0);gl.activeTexture(gl.TEXTURE0);gl.uniform3f(U.eye,P.px,eyeY,P.pz);gl.uniform1f(U.yaw,yaw);gl.uniform1f(U.pitch,pitch);gl.uniform1f(U.aspect,c.width/c.height);gl.uniform3f(U.forward,Math.sin(yaw),Math.sin(pitch),Math.cos(yaw));gl.uniform1f(U.lamp,forest?0:room||day?1:P.lamp?1:0);gl.uniform1f(U.red,0);gl.drawArrays(gl.TRIANGLES,0,m.count);
-  const companion=['road-companion','road-warning','road-wrath','field-companion'].includes(name)&&sprites.ready('mio')?[{x:name==='field-companion'?.05:.36,z:P.pz+2.8,type:'mio',h:1.59,heading:0,y:Math.sin(tick*7)*.018}]:[];
+  const companion=journey&&journey.mode!=='gone'?[{x:journey.x,z:journey.z,type:journey.mode==='rescue'?(journey.kind==='north'?'mio-rift':'mio-paddy'):'mio',h:journey.mode==='rescue'?(journey.kind==='north'?1.30:1.48):1.59,heading:journey.heading,y:journey.mode==='rescue'?(journey.kind==='north'?-.04:-.17):journey.mode==='follow'?Math.sin(journey.time*7)*.016*Math.min(1,journey.pace):0,ambient:journey.mode==='waiting'?.26:undefined}]:!journey&&['road-companion','road-warning','road-wrath','field-companion'].includes(name)&&sprites.ready('mio')?[{x:name==='field-companion'?.05:.36,z:P.pz+2.8,type:'mio',h:1.59,heading:0,y:Math.sin(tick*7)*.018}]:[];
   const guide=name==='forest'&&sprites.ready('soumei')?[{x:.35,z:P.pz+3.4,type:'soumei',h:1.86,heading:0,y:Math.sin(tick*5)*.01}]:[];
   sprites.draw(m.actors.concat(companion,guide),P,{yaw,pitch,eyeY,day});
  }
