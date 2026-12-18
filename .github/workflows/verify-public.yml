@@ -27,13 +27,13 @@ jobs:
           node --input-type=commonjs <<'JS'
           const {chromium}=require('playwright'), assert=require('node:assert/strict');
           (async()=>{
-            let marker='';for(let i=0;i<36;i++){try{marker=(await (await fetch(process.env.GAME_URL+'version.txt?verify=26de2bf3dfae-'+i)).text()).trim();if(marker==='26de2bf3dfaef7d171dd85792eec725dcf816e91')break}catch{}await new Promise(r=>setTimeout(r,10000))}assert.equal(marker,'26de2bf3dfaef7d171dd85792eec725dcf816e91');
+            let marker='';for(let i=0;i<36;i++){try{marker=(await (await fetch(process.env.GAME_URL+'version.txt?verify=8d6d8dddbb62-'+i)).text()).trim();if(marker==='8d6d8dddbb62f6959eab3b7a19dc5ce6b32e8b37')break}catch{}await new Promise(r=>setTimeout(r,10000))}assert.equal(marker,'8d6d8dddbb62f6959eab3b7a19dc5ce6b32e8b37');
             const browser=await chromium.launch({headless:true,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
             try{
               const errors=[],test=process.env.TEST_CASE;
               const context=await browser.newContext({viewport:{width:320,height:568},hasTouch:true});
               context.setDefaultTimeout(90000);context.setDefaultNavigationTimeout(90000);
-              let page;async function fresh(){if(page)await page.close();page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400&&!r.url().endsWith('favicon.ico'))errors.push(r.status()+' '+r.url())});await page.goto(process.env.GAME_URL+(test==='startup'?'?verify=bond1-26de2bf3dfae':'?dev=1&verify=bond1-26de2bf3dfae'),{waitUntil:'domcontentloaded'});await page.locator('#start').waitFor()}
+              let page;async function fresh(){if(page)await page.close();page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400&&!r.url().endsWith('favicon.ico'))errors.push(r.status()+' '+r.url())});await page.goto(process.env.GAME_URL+(test==='startup'?'?verify=memory3-8d6d8dddbb62':'?dev=1&verify=memory3-8d6d8dddbb62'),{waitUntil:'domcontentloaded'});await page.locator('#start').waitFor()}
               await context.addInitScript(()=>{
                 let q=[],t=0,i=0,render=true;
                 const p=WebGLRenderingContext.prototype,locations=new WeakMap(),oldLocation=p.getUniformLocation,oldUniform=p.uniform1f;
@@ -95,10 +95,11 @@ jobs:
                 console.log('PASS live 20-second run, 7.45-second warp, farmhouse wall, right side and physical rear junction');
               }
               if(test==='endings'){
-                let sprintVerified=false;const visualChecks=new Set(),photos=new Set();let chaseStarted=null,chaseFrames=0,walkAtlas=false,priestAtlas=false,handSeen=false,sinkSeen=false;
+                let sprintVerified=false;const visualChecks=new Set(),photos=new Set();let prayerChecked=false;let chaseStarted=null,chaseFrames=0,walkAtlas=false,priestAtlas=false,handSeen=false,sinkSeen=false;
                 const journeyView=()=>page.evaluate(()=>{const gl=document.getElementById('c').getContext('webgl'),p=gl.getParameter(gl.CURRENT_PROGRAM),read=n=>{const u=gl.getUniformLocation(p,n);return u?Array.from(gl.getUniform(p,u)):null};return {journey:document.getElementById('endingUI').dataset.journey,eye:read('eye'),actor:read('anchor'),yaw:gl.getUniform(p,gl.getUniformLocation(p,'yaw')),texRect:read('texRect'),height:(()=>{const u=gl.getUniformLocation(p,'h');return u?gl.getUniform(p,u):null})(),mio:document.getElementById('endingUI').dataset.mio,sink:Number(document.getElementById('endingUI').dataset.sink),enemy:document.getElementById('endingUI').dataset.enemy,gap:Number(document.getElementById('endingUI').dataset.enemyDistance),encroach:Number(document.getElementById('endingUI').dataset.encroach),noise:Number(document.getElementById('endingFX').dataset.noise),anger:window.__angers.at(-1)}});
                 const close=(a,b)=>assert.ok(Math.abs(a-b)<.03,'continuous position '+a+' != '+b);
                 const sizes=await page.evaluate(async()=>Promise.all(['mio-front','mio-back','scarecrow-front','scarecrow-back','mio-rift-front','mio-paddy-front','materials','props','sky-clouds','shrine-eye','soumei-back','villager-fallen-front','villager-crouch-front'].map(async name=>{const im=new Image();im.src='images/endings/'+name+'.webp?v=20261218-art4';await im.decode();return [im.naturalWidth,im.naturalHeight]})));assert.ok(sizes.every(([w,h])=>w>200&&h>200));console.log('PASS all thirteen character and landscape assets decode');
+                const newArt=await page.evaluate(async()=>Promise.all(['villager-withered-a-front','villager-withered-b-front','villager-withered-c-front','villager-withered-d-front','memory-cursed-fields','memory-cursed-hunger','memory-wanderer','memory-scarecrow','memory-jizo'].map(async name=>{const im=new Image();im.src='images/endings/'+name+'.webp?v=20261218-memory3';await im.decode();return [im.naturalWidth,im.naturalHeight]})));assert.ok(newArt.every(([w,h])=>w>200&&h>200));console.log('PASS four cursed villager sprites and five individual flashbacks decode');
                 const extra=await page.evaluate(async()=>Promise.all(['mio-walk','soumei-walk','mio-cry-front','mio-mud-front','hand-hold','memory-family','memory-field','memory-hunger','memory-village','memory-plea','memory-calamity'].map(async name=>{const i=new Image();i.src='images/endings/'+name+'.webp?v=20261218-bond2';await i.decode();return [i.naturalWidth,i.naturalHeight]})));assert.ok(extra.every(([w,h])=>w>200&&h>200));console.log('PASS all eleven cutouts, walking atlases and memories decode');
                 await click('[data-ending-checkpoint="junction"]');await frames(1);
                 const pick=id=>'[data-ending-choice="'+id+'"]',step=()=>$('#endingUI').getAttribute('data-step');
@@ -120,6 +121,7 @@ jobs:
                     if(['mio-road','scarecrows','road-loop-dense','village','field-mio','road-rift','field-mio-grab','shrine','tree','real'].includes(scene)&&!visualChecks.has(scene)){
                       await frames(1);const anger=await page.evaluate(()=>window.__angers.at(-1));const expected=scene==='mio-road'?.13:scene==='village'?.85:scene==='tree'?1:scene==='road-loop-dense'?.72:scene==='road-rift'?.74:scene==='field-mio-grab'?.655:scene==='real'?0:.62;
                       assert.ok(Math.abs(anger-expected)<.001,'sky anger tier '+scene+': '+anger);
+                      if(scene==='village'){const v=await journeyView();assert.ok(v.actor&&v.height>.44&&v.height<.55,'ground-level cursed villager sprite');console.log('PASS actual cursed villager draw');}
                       if(['mio-road','scarecrows','field-mio','road-rift','field-mio-grab'].includes(scene)){const sprite=await page.evaluate(()=>{const gl=document.getElementById('c').getContext('webgl'),p=gl.getParameter(gl.CURRENT_PROGRAM),u=gl.getUniformLocation(p,'anchor');return u?Array.from(gl.getUniform(p,u)):null});assert.ok(sprite&&sprite[2]>0,'real character draw in '+scene)}
                       await page.screenshot({path:'ending-'+scene+'.jpg',type:'jpeg',quality:88,timeout:15000}).catch(e=>console.log(e.message));if(scene!=='real'){const uniforms=await page.evaluate(()=>window.__endingMaterials);assert.equal(uniforms.endingMaterialsReady,1);assert.equal(uniforms.endingPropsReady,1);assert.equal(uniforms.photoReady,1)}visualChecks.add(scene);console.log('PASS photo materials, sky palette and scene '+scene);
                       if(['mio-road','field-mio','road-rift','field-mio-grab'].includes(scene)){const view=await journeyView();const ex={'mio-road':[14.4,17.4],'field-mio':[25.2,28],'road-rift':[280.8,283.6],'field-mio-grab':[75.6,78.4]}[scene];close(view.eye[2],ex[0]);close(view.actor[2],ex[1]);if(scene==='road-rift')assert.ok(view.noise>.025&&view.noise<.13);else if(scene==='mio-road')assert.equal(view.noise,0);console.log('PASS actual continuous world positions and gradual noise '+scene+' '+JSON.stringify(view))}
@@ -143,14 +145,20 @@ jobs:
                       else if((scene==='road-companion'||scene==='forest')&&(!walkAtlas||!priestAtlas)){await page.keyboard.down('Shift');try{await move('w',12)}finally{await page.keyboard.up('Shift')}const v=await journeyView();if(v.texRect&&Math.abs(v.texRect[2]-.25)<.001){if(scene==='road-companion')walkAtlas=true;else priestAtlas=true;console.log('PASS actual walking atlas '+scene+' '+JSON.stringify(v.texRect))}await page.keyboard.down('Shift');try{await move('w',88)}finally{await page.keyboard.up('Shift')}}
                       else {await page.keyboard.down('Shift');try{await move('w',100)}finally{await page.keyboard.up('Shift')}}
                     }
-                    else if(type==='hold'){await hold('#endingOptions button',145);if(await step()==='hold'){await drain();await frames(1)}}
+                    else if(type==='hold'){
+                      if(id==='06'&&!prayerChecked){await hold('#endingOptions button',20);const first=await text('#dialogText');assert.equal(first,'（……お願いします。）');assert.equal(await $('#endingFX').getAttribute('data-effect'),'closed');assert.equal(await $('#sub').evaluate(el=>getComputedStyle(el).pointerEvents),'none');
+                        await frames(80);assert.equal(await text('#dialogText'),first);assert.equal(await $('#endingFX').getAttribute('data-effect'),'closed');
+                        await hold('#endingOptions button',49);assert.equal(await text('#dialogText'),first);await hold('#endingOptions button',1);assert.equal(await text('#dialogText'),'（元の世界に帰してください……。）');
+                        await hold('#endingOptions button',145);assert.notEqual(await step(),'hold');assert.equal(await $('#endingFX').getAttribute('data-effect'),'closed');assert.equal(await text('#dialogText'),'（親が子を看取り、子が親を看取る。）');prayerChecked=true;console.log('PASS 3.5 second prayer thoughts, release pauses with closed eyes, remembered dialogue is parenthesized');
+                      }else await hold('#endingOptions button',225);
+                    }
                     else if(type==='wait'||type==='auto')await frames(100);
                     else throw Error('Unexpected route step '+type);
                   }
                   assert.equal(await step(),'result');assert.match(await text('#endingTitle'),new RegExp('ENDING '+id));
                   await page.getByRole('button',{name:'分岐からやり直す'}).click();await frames(1);console.log('PASS ending '+id);
                 }
-                assert.ok(handSeen&&sinkSeen&&walkAtlas&&priestAtlas&&photos.size===6,'new visual and narrative checks');assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('kinsokuchi.endings.v1'))),['01','02','03','04','05','06']);
+                assert.ok(handSeen&&sinkSeen&&walkAtlas&&priestAtlas&&prayerChecked&&photos.size===11,'new visual and narrative checks');assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('kinsokuchi.endings.v1'))),['01','02','03','04','05','06']);
                 await fresh();await click('[data-ending-checkpoint="junction"]');await frames(1);assert.equal(await $(pick('06')).isDisabled(),false);
                 console.log('PASS reload persistence');
               }
