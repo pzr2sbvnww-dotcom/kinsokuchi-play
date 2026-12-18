@@ -3,9 +3,9 @@ import {INTRO,ACTS} from './sacred-dialogue.js';
 const remember=photo=>scene('memory','memory',{reset:false,photo});
 const house=()=>scene('house','silent',{reset:false});
 const inserts={
- '1:5':remember('memory-field'),'1:9':remember('memory-hunger'),'1:15':remember('memory-family'),'1:19':house(),
- '2:10':remember('memory-hunger'),'2:16':house(),
- '3:8':remember('memory-field'),'3:15':remember('memory-hunger'),'3:24':house()
+ '1:1':remember('memory-village'),'1:5':remember('memory-field'),'1:9':remember('memory-hunger'),'1:15':remember('memory-family'),'1:19':house(),
+ '2:10':remember('memory-plea'),'2:16':house(),
+ '3:4':remember('memory-calamity'),'3:8':remember('memory-field'),'3:15':remember('memory-hunger'),'3:24':house()
 };
 // Preserve every canonical line in order, only insert visual flashback cues.
 const canonical=ACTS.flatMap((act,a)=>act.flatMap(([name,text],i)=>[...(inserts[a+':'+i]?[inserts[a+':'+i]]:[]),line(name,text)]));

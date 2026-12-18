@@ -1,6 +1,6 @@
 import {RETURN_SPEED,RETURN_RUN_MULTIPLIER} from '../return-road.js?v=20261217-patrol20';
 import {createProgress} from './progress.js';
-import {ROUTES,JUNCTION} from './routes.js?v=20261218-bond2';
+import {ROUTES,JUNCTION} from './routes.js?v=20261218-memory1';
 import {createJourney,advanceJourney,pathCenter,FIELD_BRANCH,NORTH_TRAP,FIELD_TRAP,beginPursuit,startPursuit,restartPursuit,chaseCaught} from './journey.js?v=20261218-bond2';
 export const dependencies=['dom','dialogue','player-state','story','audio-system'];
 import {playCue} from './sound.js?v=20261217-yard13';
@@ -10,17 +10,18 @@ export function init(ctx){
  let storage;try{storage=globalThis.localStorage}catch{}
  const progress=createProgress(storage);
  let shedKnocked=false;let phase='idle',queue=[],at=0,current=null,elapsed=0,held=false,scene='road',effect='',lineAt=0,moved=0,stepStartZ=0,journey=null,photo='',retrying=false;
- const staticCanvas=document.createElement('canvas');staticCanvas.id='endingStatic';staticCanvas.width=320;staticCanvas.height=540;const staticCtx=staticCanvas.getContext?.('2d');const staticPixels=staticCtx?.createImageData?.(320,540);let staticClock=0,staticSeed=881;
+ const staticCanvas=document.createElement('canvas');staticCanvas.id='endingStatic';staticCanvas.width=320;staticCanvas.height=540;const staticCtx=staticCanvas.getContext?.('2d');const staticPixels=staticCtx?.createImageData?.(320,540);let staticClock=0,staticSeed=881,memoryClock=0;
  const handImg=document.createElement('img');handImg.id='endingHandhold';handImg.src='images/endings/hand-hold.webp?v=20261218-bond2';handImg.alt='';
  const photoImg=document.createElement('img');photoImg.id='endingMemory';photoImg.alt='';
  function updateStatic(dt){
-  const a=journey?.kind==='north'&&effect!=='black'&&effect!=='closed'?journey.noise:0;fx.dataset.noise=a.toFixed(3);staticCanvas.style.opacity=String(a);
+  const memory=effect==='memory'&&!!photo;memoryClock=memory?memoryClock+dt:0;
+  const a=journey?.kind==='north'&&effect!=='black'&&effect!=='closed'?journey.noise:0;const noise=memory?.19:a;fx.dataset.noise=a.toFixed(3);fx.dataset.memoryNoise=memory?'0.190':'0.000';staticCanvas.style.opacity=String(noise);
   if(journey){ui.dataset.mio=journey.mode;ui.dataset.sink=journey.sink.toFixed(3);ui.dataset.enemy=journey.enemy?.phase||'';ui.dataset.enemyDistance=journey.enemy?Math.hypot(journey.enemy.x-P.px,journey.enemy.z-P.pz).toFixed(2):'';ui.dataset.hand=journey.hand?'on':'off';ui.dataset.encroach=journey.encroach.toFixed(3)}
-  if(!staticCtx||!staticPixels||a<.001)return;staticClock+=dt;if(staticClock<.085)return;staticClock=0;
-  const pixels=staticPixels.data,w=staticCanvas.width,h=staticCanvas.height;for(let y=0;y<h;y++){const band=(y+Math.floor((journey?.time||0)*16))%133<2?30:0;for(let x=0;x<w;x++){staticSeed=(Math.imul(staticSeed,1664525)+1013904223)>>>0;const i=(y*w+x)*4,v=Math.min(255,(staticSeed>>>24)+band);pixels[i]=pixels[i+1]=pixels[i+2]=v;pixels[i+3]=255}}staticCtx.putImageData(staticPixels,0,0)
+  if(!staticCtx||!staticPixels||noise<.001)return;staticClock+=dt;if(staticClock<.085)return;staticClock=0;
+  const pixels=staticPixels.data,w=staticCanvas.width,h=staticCanvas.height;for(let y=0;y<h;y++){const band=memory?((y+Math.floor(memoryClock*90))%97<3?62:0):((y+Math.floor((journey?.time||0)*16))%133<2?30:0);for(let x=0;x<w;x++){staticSeed=(Math.imul(staticSeed,1664525)+1013904223)>>>0;const i=(y*w+x)*4,v=Math.min(255,(staticSeed>>>24)+band);pixels[i]=pixels[i+1]=pixels[i+2]=v;pixels[i+3]=255}}staticCtx.putImageData(staticPixels,0,0)
  }
  function setEffect(value){effect=value;fx.dataset.effect=value;
-  fx.replaceChildren();if(journey?.kind==='north')fx.appendChild(staticCanvas);if(journey?.hand&&value!=='black'&&value!=='closed'){fx.appendChild(handImg)}if(value==='memory'&&photo){photoImg.src='images/endings/'+photo+'.webp?v=20261218-bond2';fx.appendChild(photoImg)}if(value==='eyes'){
+  fx.replaceChildren();if(value!=='memory'){memoryClock=0;fx.dataset.memoryNoise='0.000'}if(journey?.kind==='north')fx.appendChild(staticCanvas);if(journey?.hand&&value!=='black'&&value!=='closed'){fx.appendChild(handImg)}if(value==='memory'&&photo){photoImg.src='images/endings/'+photo+'.webp?v=20261218-memory1';fx.appendChild(photoImg);fx.appendChild(staticCanvas);staticCanvas.style.opacity='.19';fx.dataset.memoryNoise='0.190'}if(value==='eyes'){
    const eyes=[[50,10,33,-8],[13,19,23,9],[85,23,29,-7],[30,35,14,12],[69,34,20,-11],[94,5,16,6],[6,3,12,0],[49,45,10,-4],[77,49,8,8]];
    for(let i=0;i<eyes.length;i++){const [x,y,w,r]=eyes[i],el=document.createElement('span');el.className='ending-eye';el.setAttribute?.('aria-hidden','true');Object.assign(el.style,{left:x+'%',top:y+'%',width:w+'vw',transform:'translate(-50%,-50%) rotate('+r+'deg)',animationDelay:(i*.67)+'s',animationDuration:(5.2+i*.43)+'s'});fx.appendChild(el)}
   }
