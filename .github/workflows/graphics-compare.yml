@@ -7,7 +7,11 @@ permissions:
 jobs:
   compare:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [before, after, after-low, after-high]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -34,6 +38,8 @@ jobs:
           npm install --no-save --no-package-lock playwright@1.62.1
           npx playwright install --with-deps chromium
       - name: Capture and measure identical scenes
+        env:
+          CASE: ${{ matrix.case }}
         run: |
           python3 -m http.server 8761 --directory /tmp/ks-before > /tmp/ks-before-server.log 2>&1 &
           python3 -m http.server 8762 --directory . > /tmp/ks-after-server.log 2>&1 &
@@ -41,6 +47,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: graphics-phase1-comparison
+          name: graphics-phase1-${{ matrix.case }}
           path: graphics-results/
           if-no-files-found: warn

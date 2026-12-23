@@ -5,7 +5,7 @@ const out=process.env.GRAPHICS_OUT||'graphics-results';fs.mkdirSync(out,{recursi
 (async()=>{
  const browser=await chromium.launch({headless:true,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  const reports=[];
- for(const [name,port,quality] of [['after',8762,'medium'],['before',8761,'medium'],['after-low',8762,'low'],['after-high',8762,'high']]){
+ for(const [name,port,quality] of [['after',8762,'medium'],['before',8761,'medium'],['after-low',8762,'low'],['after-high',8762,'high']].filter(x=>!process.env.CASE||x[0]===process.env.CASE)){
   const context=await browser.newContext({viewport:{width:640,height:480},deviceScaleFactor:1});
   const page=await context.newPage();const errors=[],warnings=[];
   page.on('pageerror',e=>{errors.push(e.message);console.log(name+' PAGE ERROR: '+e.message)});
@@ -13,8 +13,7 @@ const out=process.env.GRAPHICS_OUT||'graphics-results';fs.mkdirSync(out,{recursi
   page.on('console',msg=>{if(msg.type()==='error'||msg.type()==='warning'){warnings.push(msg.text().slice(0,250));console.log(name+' CONSOLE '+msg.text().slice(0,300));}});
   await page.addInitScript(()=>{
     const nativeRAF=window.requestAnimationFrame.bind(window);
-    const getContext=HTMLCanvasElement.prototype.getContext;
-    HTMLCanvasElement.prototype.getContext=function(type,opts){return getContext.call(this,type,type==='webgl'?{...opts,preserveDrawingBuffer:true}:opts);};
+    
     let q=[],stamp=0;window.ksFrozen=true;
     window.requestAnimationFrame=function(fn){if(window.ksFrozen){q.push(fn);return q.length;}return nativeRAF(fn);};
     window.ksStep=function(){const a=q;q=[];stamp+=50;for(const f of a)f(stamp);};
@@ -41,15 +40,22 @@ const out=process.env.GRAPHICS_OUT||'graphics-results';fs.mkdirSync(out,{recursi
    },{stage,z,yaw,pitch,enemyZ,mode,phase,lamp,heading,red,shed});
    await page.evaluate(()=>{window.ksStep();window.ksStep()});await page.waitForTimeout(120);
   };
-  const screenshot=async(label)=>{const data=await page.evaluate(()=>document.getElementById('c').toDataURL('image/png'));fs.writeFileSync(out+'/'+name+'-'+label+'.png',Buffer.from(data.split(',')[1],'base64'));console.log('Captured '+name+' '+label);};
+  const screenshot=async(label)=>{
+   // Same-task readPixels, before WebGL default framebuffer is discarded.
+   const data=await page.evaluate(()=>{window.ksStep();const c=document.getElementById('c'),g=c.getContext('webgl'),w=c.width,h=c.height;
+    const bytes=new Uint8Array(w*h*4);g.readPixels(0,0,w,h,g.RGBA,g.UNSIGNED_BYTE,bytes);
+    const out=document.createElement('canvas');out.width=w;out.height=h;const x=out.getContext('2d'),im=x.createImageData(w,h);
+    for(let y=0;y<h;y++)im.data.set(bytes.subarray(y*w*4,(y+1)*w*4),(h-y-1)*w*4);
+    x.putImageData(im,0,0);return out.toDataURL('image/png');});
+   fs.writeFileSync(out+'/'+name+'-'+label+'.png',Buffer.from(data.split(',')[1],'base64'));console.log('Captured '+name+' '+label);
+  };
   await set({z:0,pitch:-.09});await screenshot('road');
-  const measure=await page.evaluate(async()=>{
-    window.ksUnfreeze();const stats=window.ksStats;const a={calls:stats.calls,vertices:stats.vertices};const times=[];
-    let last=performance.now(),begin=last;await new Promise(resolve=>{
-     function tick(t){times.push(Math.max(0,t-last));last=t;if(t-begin>=1800&&times.length>=3||times.length>=100){resolve();return;}requestAnimationFrame(tick);}requestAnimationFrame(tick);
-    });
-    window.ksFrozen=true;const sorted=times.slice(1).sort((a,b)=>a-b),total=times.slice(1).reduce((x,y)=>x+y,0);
-    return {samples:sorted.length,fps:sorted.length*1000/Math.max(1,total),medianMs:sorted[Math.floor(sorted.length/2)],p95Ms:sorted[Math.min(sorted.length-1,Math.floor(sorted.length*.95))],drawCallsPerFrame:(stats.calls-a.calls)/times.length,verticesPerFrame:(stats.vertices-a.vertices)/times.length,bufferBytes:stats.bytes,peakBufferBytes:stats.peakBytes};
+  const measure=await page.evaluate(()=>{
+    const stats=window.ksStats,g=document.getElementById('c').getContext('webgl');
+    g.finish();const a={calls:stats.calls,vertices:stats.vertices},times=[];
+    for(let i=0;i<5;i++){const t=performance.now();window.ksStep();g.finish();times.push(performance.now()-t);}
+    const sorted=times.slice().sort((a,b)=>a-b),total=times.reduce((x,y)=>x+y,0);
+    return {measurement:'five synchronous software-rendered frames (gl.finish), not device FPS',samples:times.length,fps:times.length*1000/Math.max(1,total),medianMs:sorted[Math.floor(sorted.length/2)],p95Ms:sorted.at(-1),drawCallsPerFrame:(stats.calls-a.calls)/times.length,verticesPerFrame:(stats.vertices-a.vertices)/times.length,bufferBytes:stats.bytes,peakBufferBytes:stats.peakBytes};
   });
   console.log(name+' road measurement '+JSON.stringify(measure));
   if(quality==='medium'){
