@@ -17,7 +17,32 @@ function box(x,y,z,w,h,d,col,k=2){let a=[x-w/2,y,z-d/2],b=[x+w/2,y,z-d/2],c=[x+w
 // Fixed distant paddy canopy, houses and power poles.
 for(let z=-90;z<440;z+=10)for(let side of [-1,1])ctx.renderer.quad([side*16.05,.37,z],[side*100,.37,z],[side*100,.37,z+10],[side*16.05,.37,z+10],[.12,.25,.10],1);
 for(let i=0;i<7;i++){let x=(i%2?1:-1)*(34+ctx.renderer.rnd()*72),z=96+ctx.renderer.rnd()*170,w=6+ctx.renderer.rnd()*5,d=7+ctx.renderer.rnd()*5,h=4;box(x,0,z,w,h,d,[.23,.24,.23]);let a=[x-w*.59,h,z-d*.6],b=[x+w*.59,h,z-d*.6],cc=[x+w*.59,h,z+d*.6],e=[x-w*.59,h,z+d*.6],A=[x,h+2,z-d*.6],B=[x,h+2,z+d*.6];ctx.renderer.quad(a,A,B,e,[.09,.12,.14]);ctx.renderer.quad(A,b,cc,B,[.09,.12,.14]);ctx.renderer.tri(a,b,A,[.18,.19,.19]);ctx.renderer.tri(e,cc,B,[.18,.19,.19]);ctx.renderer.quad([x-1,1.8,z-d/2-.015],[x+.3,1.8,z-d/2-.015],[x+.3,2.6,z-d/2-.015],[x-1,2.6,z-d/2-.015],[.49,.35,.15],3)}
-for(let z=-30;z<400;z+=39){box(1.22,0,z,.26,9,.26,[.38,.39,.37],4);box(1.22,.12,z,.29,.3,.29,[.23,.25,.23],4);box(1.22,1.35,z,.267,.09,.267,[.18,.20,.20],2);box(1.22,1.52,z,.268,.25,.268,[.44,.43,.36],2);box(1.22,8.55,z,1.5,.12,.12,[.21,.24,.24]);for(let i=0;i<8;i++){let z0=z+i*39/8,z1=z+(i+1)*39/8,y0=8.6-.65*Math.sin(i*Math.PI/8),y1=8.6-.65*Math.sin((i+1)*Math.PI/8);ctx.renderer.quad([1.22,y0,z0],[1.25,y0,z0],[1.25,y1,z1],[1.22,y1,z1],[.12,.15,.17])}}
+// Tapered concrete utility poles, steel crossarms, ceramic insulators and
+// sagging power lines. Keep their established road locations/collision.
+function cylinder(x,y,z,r0,r1,h,col,k,segments=12){
+ for(let i=0;i<segments;i++){let a=i*Math.PI*2/segments,b=(i+1)*Math.PI*2/segments;
+  const A=[x+r0*Math.cos(a),y,z+r0*Math.sin(a)],B=[x+r0*Math.cos(b),y,z+r0*Math.sin(b)];
+  R.quad(A,B,[x+r1*Math.cos(b),y+h,z+r1*Math.sin(b)],[x+r1*Math.cos(a),y+h,z+r1*Math.sin(a)],col,k);
+ }
+}
+for(let z=-30;z<400;z+=39){
+ cylinder(1.22,0,z,.14,.095,9,[.38,.39,.37],4);
+ cylinder(1.22,0,z,.16,.145,.27,[.23,.25,.23],4);
+ cylinder(1.22,1.34,z,.14,.14,.08,[.16,.18,.17],7);
+ box(1.22,1.45,z-.142,.14,.24,.024,[.48,.46,.35],2);
+ for(const y of [8.12,8.6]){
+  box(1.22,y,z,1.22,.075,.095,[.24,.255,.25],7);
+  for(const side of [-1,1]){let x=1.22+side*.49;
+   cylinder(x,y+.055,z,.058,.043,.13,[.32,.35,.31],10,8);
+   cylinder(x,y+.075,z,.075,.075,.035,[.35,.37,.32],10,8);
+  }
+ }
+ for(let j=0;j<3;j++)for(let i=0;i<12;i++){
+  const x=1.22+(j-1)*.49,z0=z+i*39/12,z1=z+(i+1)*39/12,y0=8.79-.65*Math.sin(i*Math.PI/12)-(j===1?.48:0),y1=8.79-.65*Math.sin((i+1)*Math.PI/12)-(j===1?.48:0);
+  R.quad([x-.009,y0,z0],[x+.009,y0,z0],[x+.009,y1,z1],[x-.009,y1,z1],[.12,.15,.17]);
+  R.quad([x,y0-.009,z0],[x,y0+.009,z0],[x,y1+.009,z1],[x,y1-.009,z1],[.12,.15,.17]);
+ }
+}
 // All static structures occupy a continuous range. A separate detailed and
 // distant mesh is generated per 12 m rice block; only one LOD is ever drawn.
 const staticCount=first(),chunks=[];
@@ -35,14 +60,15 @@ function leaf(x,z,h,angle,w,lean,segments,color,base=-.20){
 }
 function rice(z0,z1,detailed){
  const start=first();
- let rows=detailed?16:9,step=detailed?.51:.92;
+ let rows=detailed?24:13,step=detailed?.39:.73;
  for(let z=z0+.18;z<z1;z+=step)for(let side of [-1,1])for(let j=0;j<rows;j++){
   // Wider row spacing across the field; occasional irregular tuft.
-  let x=side*(1.83+j*(detailed?.89:1.57)+(rand()-.5)*.11),zz=z+(rand()-.5)*.15,h=.67+rand()*.25;
-  const leafCount=detailed?(j<5?5:3):3;
+  const lateral=detailed?(j<12?j*.50:6+(j-12)*.69):j*1.08;
+  let x=side*(1.83+lateral+(rand()-.5)*.12),zz=z+(rand()-.5)*.15,h=.69+rand()*.23;
+  const leafCount=detailed?(j<8?5:3):3;
   for(let k=0;k<leafCount;k++){
-   const a=k*2.399+rand()*.75,sw=.011+rand()*.012,lean=.13+rand()*.27;
-   leaf(x+(rand()-.5)*.09,zz+(rand()-.5)*.08,h*(.78+rand()*.22),a,sw,lean,detailed&&j<5?2:1,
+   const a=k*2.399+rand()*.75,sw=.012+rand()*.014,lean=.13+rand()*.27;
+   leaf(x+(rand()-.5)*.09,zz+(rand()-.5)*.08,h*(.78+rand()*.22),a,sw,lean,detailed&&j<8?2:1,
         [.078+rand()*.068,.18+rand()*.095,.047+rand()*.052]);
   }
   if(detailed&&j<4&&rand()>.28){
