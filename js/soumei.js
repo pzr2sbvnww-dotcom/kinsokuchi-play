@@ -28,8 +28,8 @@ export function init(ctx){
   if(phase==='idle'){phase='approach';age=0}
   if(phase==='approach'){
    age+=dt;
-   if(!first&&age>=4.1){first=true;ctx.dialogue.show('建物……？',{duration:2.8})}
-   if(first&&secondAt<0&&age>=7&&p.z>=-5){secondAt=age;ctx.dialogue.show('さっきまで無かったのに……',{duration:2.5})}
+   if(!first&&age>=4.1){first=true;ctx.dialogue.show('建物……？',{controlSeconds:2.8})}
+   if(first&&secondAt<0&&age>=7&&p.z>=-5){secondAt=age;ctx.dialogue.show('さっきまで無かったのに……',{controlSeconds:2.5})}
    if(p.z>=DOOR_Z-.15&&secondAt>=0&&age-secondAt>=2.5){actions.lock(true);fromYaw=p.yaw;fromPitch=p.pitch;actorX=p.x;actorZ=p.z-4;turnTime=0;phase='align'}
   }else if(phase==='align'){
    turnTime+=dt;let t=Math.min(1,turnTime/.3);t=t*t*(3-2*t);actions.aim(fromYaw+angle(fromYaw,0)*t,fromPitch*(1-t));if(turnTime>=.3)greet(actions)
