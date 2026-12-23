@@ -1,4 +1,5 @@
 // Feature owns its private state. Only the API below is shared.
+import {createWandererModel} from "./rendering/wanderer-model.js";
 export const dependencies = ["audio-system","dom","player-state","renderer","shed-event","shed-geometry","story"];
 // The observer sees the back when the actor travels away, not a front-facing
 // billboard sliding backwards. A stationary actor keeps its last movement direction.
@@ -29,7 +30,13 @@ const ep=ctx.renderer.gl.createProgram();ctx.renderer.gl.attachShader(ep,ctx.ren
 function loadAtlas(src,cols,rows){const gl=ctx.renderer.gl,t=gl.createTexture(),im=new Image(),f={t,ready:false,cols,rows,w:0,h:0};im.onload=()=>{gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,im);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);f.w=im.naturalWidth||im.width;f.h=im.naturalHeight||im.height;f.ready=true};im.src=src;return f}
 const frontAtlas=loadAtlas('images/sprites-hd/front-blackeyes.webp',4,2);
 const rearAtlas=loadAtlas('images/wanderer-rear-walk.webp',8,1);
+const model=createWandererModel(ctx.renderer);
 
+function shadowCaster(){
+ const player=ctx["player-state"];
+ if(!model||!frontAtlas.ready||!rearAtlas.ready||ctx.renderer.quality.level===0||ctx.story.stage<3||ctx.story.stage>4||ctx["shed-event"].inside||ctx["shed-event"].escaped||Math.hypot(player.px-ex,player.pz-ez)>31)return null;
+ return {...model.prepare(mode,phase),origin:[ex,0,ez],heading:Math.atan2(player.px-ex,player.pz-ez)};
+}
 function endGame(msg){ctx.dom.$('enterShed').style.display='none';finished=true;ctx.dom.$('pause').click();ctx.dom.$('status').textContent=msg;ctx.dom.$('start').textContent='もう一度'}
 let captureTime=-1,captureYaw=0,capturePitch=0,captureTesting=false,captureComplete=null;
 function beginCapture(onComplete=null){if(captureTime>=0)return;captureComplete=typeof onComplete==='function'?onComplete:null;ctx["audio-system"].ksHit(4);captureTime=0;captureYaw=ctx["player-state"].yaw;capturePitch=ctx["player-state"].pitch;ctx.story.stopInput();ctx.story.clearDialogue();ctx.dom.$('enterShed').style.display='none';ctx.dom.$('captureFX').style.display='block';ctx.dom.$('captureBlack').style.opacity=0;ctx.dom.$('grabL').style.transform='translateX(-110%)';ctx.dom.$('grabR').style.transform='translateX(110%)';ctx["shed-event"].soundHit(180,.4);ctx["shed-event"].soundHit(1700,.18)}
@@ -38,10 +45,21 @@ function updateEnemy(dt){let dx=ctx["player-state"].px-ex,dz=ctx["player-state"]
 const peekFrame={t:ctx.renderer.gl.createTexture(),ready:false};const peekImage=new Image();peekImage.onload=()=>{ctx.renderer.gl.bindTexture(ctx.renderer.gl.TEXTURE_2D,peekFrame.t);ctx.renderer.gl.texImage2D(ctx.renderer.gl.TEXTURE_2D,0,ctx.renderer.gl.RGBA,ctx.renderer.gl.RGBA,ctx.renderer.gl.UNSIGNED_BYTE,ksRoughPortrait(cutoutPeek(peekImage),900));for(let p of [ctx.renderer.gl.TEXTURE_MIN_FILTER,ctx.renderer.gl.TEXTURE_MAG_FILTER])ctx.renderer.gl.texParameteri(ctx.renderer.gl.TEXTURE_2D,p,ctx.renderer.gl.LINEAR);for(let p of [ctx.renderer.gl.TEXTURE_WRAP_S,ctx.renderer.gl.TEXTURE_WRAP_T])ctx.renderer.gl.texParameteri(ctx.renderer.gl.TEXTURE_2D,p,ctx.renderer.gl.CLAMP_TO_EDGE);peekFrame.ready=true};peekImage.src='images/peek-source.png';function drawEnemy(peek=false,visibility='normal',heading=null){
 const player=ctx['player-state'],rear=!peek&&mode!==1&&rearFacing(heading,player.px-ex,player.pz-ez),f=peek?peekFrame:rear?rearAtlas:frontAtlas;
 if(!f.ready)return;
+// Road-only 3D model, preserving the close-up portrait and indoor staging.
+// All presets use the small rig when available; original atlas is the fallback.
+if(!peek&&!ctx["shed-event"].inside&&ctx.story.stage>=3&&ctx.story.stage<=4&&model&&frontAtlas.ready&&rearAtlas.ready){
+ const d=Math.hypot(player.px-ex,player.pz-ez);
+ if(d<45&&(player.lamp||d<14)){
+ const angle=heading?Math.atan2(heading.x,heading.z):Math.atan2(player.px-ex,player.pz-ez);
+ model.draw({x:ex,z:ez,heading:angle,mode,phase,player,eye:[player.px,1.65+ctx["audio-system"].ksBob,player.pz],red:ctx.story.red,front:frontAtlas.t,rear:rearAtlas.t});return;
+ }
+}
+
 const frame=rear?Math.floor(phase*2)%8:mode===1?0:(mode===2?4:0)+Math.floor(phase)%4;
 const u=peek?[0,0,1,1]:[(frame%f.cols)/f.cols+.5/f.w,Math.floor(frame/f.cols)/f.rows+.5/f.h,1/f.cols-1/f.w,1/f.rows-1/f.h];
 let d=Math.hypot(ex-ctx["player-state"].px,ez-ctx["player-state"].pz),dot=((ex-ctx["player-state"].px)*Math.sin(ctx["player-state"].yaw)+(ez-ctx["player-state"].pz)*Math.cos(ctx["player-state"].yaw))/Math.max(.01,d);const indoors=ctx.story.stage>=5;let l=indoors?(ctx["player-state"].lamp&&dot>.945?.78/(1+d*d*.04):.035):(ctx["player-state"].lamp&&dot>.75?.85/(1+d*d*.008):.14)*Math.max(0,1-d/(ctx["player-state"].lamp?43:13));if(!peek&&(ctx.story.stage===3||ctx.story.stage===4)&&d<45)l=Math.max(l,.065*Math.max(.35,1-d/65));if(rear&&indoors&&d<5)l=Math.max(l,.07*(1-d/8));if(visibility==='encounter'&&indoors&&ctx["player-state"].lamp&&dot>.88)l=Math.max(l,.72/(1+d*d*.014));if(visibility==='closet'&&indoors)l=Math.max(l,.26);if(peek)l=.62;if(l<.012)return;ctx.renderer.gl.useProgram(ep);ctx.renderer.gl.bindBuffer(ctx.renderer.gl.ARRAY_BUFFER,eb);ctx.renderer.gl.enableVertexAttribArray(ea);ctx.renderer.gl.vertexAttribPointer(ea,2,ctx.renderer.gl.FLOAT,false,8,0);ctx.renderer.gl.uniform3f(eu.eye,ctx["player-state"].px,1.65+ctx["audio-system"].ksBob,ctx["player-state"].pz);ctx.renderer.gl.uniform3f(eu.enemy,ex,peek?1.33:0,ez);ctx.renderer.gl.uniform1f(eu.peek,peek?1:0);ctx.renderer.gl.uniform1f(eu.spriteWidth,rear?.66:.92);ctx.renderer.gl.uniform4f(eu.uvRect,...u);ctx.renderer.gl.uniform1f(eu.yaw,ctx["player-state"].yaw);ctx.renderer.gl.uniform1f(eu.pitch,ctx["player-state"].pitch);ctx.renderer.gl.uniform1f(eu.aspect,ctx.renderer.c.width/ctx.renderer.c.height);ctx.renderer.gl.uniform1f(eu.light,l);ctx.renderer.gl.activeTexture(ctx.renderer.gl.TEXTURE0);ctx.renderer.gl.bindTexture(ctx.renderer.gl.TEXTURE_2D,f.t);ctx.renderer.gl.uniform1i(eu.tex,0);ctx.renderer.gl.drawArrays(ctx.renderer.gl.TRIANGLES,0,6)}
 return Object.freeze({
+    get shadowCaster(){return shadowCaster;},
     get beginCapture(){return beginCapture;},
     get captureTesting(){return captureTesting;},
     set captureTesting(value){captureTesting=value;},
