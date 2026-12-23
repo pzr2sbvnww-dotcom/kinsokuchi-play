@@ -27,13 +27,13 @@ jobs:
           node --input-type=commonjs <<'JS'
           const {chromium}=require('playwright'), assert=require('node:assert/strict');
           (async()=>{
-            let marker='';for(let i=0;i<36;i++){try{marker=(await (await fetch(process.env.GAME_URL+'version.txt?verify=12194df51b74-'+i)).text()).trim();if(marker==='12194df51b74621a7c9723c992f02ca301ddd2e5')break}catch{}await new Promise(r=>setTimeout(r,10000))}assert.equal(marker,'12194df51b74621a7c9723c992f02ca301ddd2e5');
+            let marker='';for(let i=0;i<36;i++){try{marker=(await (await fetch(process.env.GAME_URL+'version.txt?verify=09fe499a3975-'+i)).text()).trim();if(marker==='09fe499a3975cf5a925a8341a8ac5c96860e65e2')break}catch{}await new Promise(r=>setTimeout(r,10000))}assert.equal(marker,'09fe499a3975cf5a925a8341a8ac5c96860e65e2');
             const browser=await chromium.launch({headless:true,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
             try{
               const errors=[],test=process.env.TEST_CASE;
               const context=await browser.newContext({viewport:{width:320,height:568},hasTouch:true});
               context.setDefaultTimeout(90000);context.setDefaultNavigationTimeout(90000);
-              let page;async function fresh(){if(page)await page.close();page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400&&!r.url().endsWith('favicon.ico'))errors.push(r.status()+' '+r.url())});await page.goto(process.env.GAME_URL+(test==='startup'?'?verify=rift3-12194df51b74':'?dev=1&verify=rift3-12194df51b74'),{waitUntil:'domcontentloaded'});await page.locator('#start').waitFor()}
+              let page;async function fresh(){if(page)await page.close();page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400&&!r.url().endsWith('favicon.ico'))errors.push(r.status()+' '+r.url())});await page.goto(process.env.GAME_URL+(test==='startup'?'?verify=rift3-09fe499a3975':'?dev=1&verify=rift3-09fe499a3975'),{waitUntil:'domcontentloaded'});await page.locator('#start').waitFor()}
               await context.addInitScript(()=>{
                 let q=[],t=0,i=0,render=true;
                 const p=WebGLRenderingContext.prototype,locations=new WeakMap(),oldLocation=p.getUniformLocation,oldUniform=p.uniform1f;
@@ -59,7 +59,7 @@ jobs:
                 for(let i=0;i<19;i++)await click('#next');
                 assert.equal(await visible('#event'),false);assert.match(await text('#dialogText'),/疲れた/);
                 await frames(70);assert.match(await text('#dialogText'),/疲れた/);await $('#sub').tap();await $('#lamp').tap();await frames(2);await $('#run').tap();await frames(2);
-                await move('w',200);assert.match(await text('#dialogText'),/気味悪い/);await frames(80);assert.match(await text('#dialogText'),/気味悪い/);await $('#sub').tap();await move('w',104);assert.ok(await visible('#panel .mapScreen'));assert.doesNotMatch(await text('#panel'),/GPSずれてるな/);assert.equal(await text('#dialogText'),'……GPSずれてるな。');await page.waitForTimeout(550);const gpsLayout=await page.evaluate(()=>({caption:document.querySelector('#sub').getBoundingClientRect().bottom,phone:document.querySelector('#panel').getBoundingClientRect().top}));assert.ok(gpsLayout.caption<=gpsLayout.phone+2,'GPS thought is visibly above phone: '+JSON.stringify(gpsLayout));await page.screenshot({path:'gps.jpg',type:'jpeg',quality:85,timeout:15000}).catch(()=>{});
+                await move('w',200);assert.match(await text('#dialogText'),/気味悪い/);await frames(80);assert.match(await text('#dialogText'),/気味悪い/);await $('#sub').tap();await move('w',104);assert.ok(await visible('#panel .mapScreen'));assert.doesNotMatch(await text('#panel'),/GPSずれてるな/);assert.equal(await text('#dialogText'),'……GPSずれてるな。');await page.waitForTimeout(550);const gpsLayout=await page.evaluate(()=>({caption:document.querySelector('#sub').getBoundingClientRect().bottom,height:innerHeight}));assert.ok(gpsLayout.caption<=gpsLayout.height&&gpsLayout.caption>=gpsLayout.height-40,'GPS thought is at screen bottom: '+JSON.stringify(gpsLayout));await page.screenshot({path:'gps.jpg',type:'jpeg',quality:85,timeout:15000}).catch(()=>{});
                 assert.equal(await $('#next').isDisabled(),true);await frames(100);assert.equal(await text('#dialogText'),'……GPSずれてるな。');const subRect=await $('#sub').boundingBox();assert.ok(subRect&&subRect.height>0);const sx=subRect.x+subRect.width/2,sy=subRect.y+subRect.height/2;assert.ok(await page.evaluate(([x,y])=>document.getElementById('sub').contains(document.elementFromPoint(x,y)),[sx,sy]),'GPS log has real touch hit area');await page.touchscreen.tap(sx,sy);assert.equal(await $('#next').isDisabled(),false);console.log('PASS normal startup, mobile taps, persistent dialogue, lamp, run and GPS log outside map');
               }
               if(test==='return'){
