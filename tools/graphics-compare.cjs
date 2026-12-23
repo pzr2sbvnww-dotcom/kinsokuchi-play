@@ -5,7 +5,7 @@ const out=process.env.GRAPHICS_OUT||'graphics-results';fs.mkdirSync(out,{recursi
 (async()=>{
  const browser=await chromium.launch({headless:true,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  const reports=[];
- for(const [name,port,quality] of [['before',8761,'medium'],['after',8762,'medium'],['after-low',8762,'low'],['after-high',8762,'high']]){
+ for(const [name,port,quality] of [['after',8762,'medium'],['before',8761,'medium'],['after-low',8762,'low'],['after-high',8762,'high']]){
   const context=await browser.newContext({viewport:{width:640,height:480},deviceScaleFactor:1});
   const page=await context.newPage();const errors=[],warnings=[];
   page.on('pageerror',e=>{errors.push(e.message);console.log(name+' PAGE ERROR: '+e.message)});
@@ -13,6 +13,8 @@ const out=process.env.GRAPHICS_OUT||'graphics-results';fs.mkdirSync(out,{recursi
   page.on('console',msg=>{if(msg.type()==='error'||msg.type()==='warning'){warnings.push(msg.text().slice(0,250));console.log(name+' CONSOLE '+msg.text().slice(0,300));}});
   await page.addInitScript(()=>{
     const nativeRAF=window.requestAnimationFrame.bind(window);
+    const getContext=HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext=function(type,opts){return getContext.call(this,type,type==='webgl'?{...opts,preserveDrawingBuffer:true}:opts);};
     let q=[],stamp=0;window.ksFrozen=true;
     window.requestAnimationFrame=function(fn){if(window.ksFrozen){q.push(fn);return q.length;}return nativeRAF(fn);};
     window.ksStep=function(){const a=q;q=[];stamp+=50;for(const f of a)f(stamp);};
@@ -39,7 +41,7 @@ const out=process.env.GRAPHICS_OUT||'graphics-results';fs.mkdirSync(out,{recursi
    },{stage,z,yaw,pitch,enemyZ,mode,phase,lamp,heading,red,shed});
    await page.evaluate(()=>{window.ksStep();window.ksStep()});await page.waitForTimeout(120);
   };
-  const screenshot=async(label)=>{await page.screenshot({path:out+'/'+name+'-'+label+'.png',timeout:60000});};
+  const screenshot=async(label)=>{const data=await page.evaluate(()=>document.getElementById('c').toDataURL('image/png'));fs.writeFileSync(out+'/'+name+'-'+label+'.png',Buffer.from(data.split(',')[1],'base64'));console.log('Captured '+name+' '+label);};
   await set({z:0,pitch:-.09});await screenshot('road');
   const measure=await page.evaluate(async()=>{
     window.ksUnfreeze();const stats=window.ksStats;const a={calls:stats.calls,vertices:stats.vertices};const times=[];
@@ -49,6 +51,7 @@ const out=process.env.GRAPHICS_OUT||'graphics-results';fs.mkdirSync(out,{recursi
     window.ksFrozen=true;const sorted=times.slice(1).sort((a,b)=>a-b),total=times.slice(1).reduce((x,y)=>x+y,0);
     return {samples:sorted.length,fps:sorted.length*1000/Math.max(1,total),medianMs:sorted[Math.floor(sorted.length/2)],p95Ms:sorted[Math.min(sorted.length-1,Math.floor(sorted.length*.95))],drawCallsPerFrame:(stats.calls-a.calls)/times.length,verticesPerFrame:(stats.vertices-a.vertices)/times.length,bufferBytes:stats.bytes,peakBufferBytes:stats.peakBytes};
   });
+  console.log(name+' road measurement '+JSON.stringify(measure));
   if(quality==='medium'){
    await set({stage:3,enemyZ:4,mode:1,pitch:-.1,red:1});await screenshot('enemy-front');
    if(name==='after'){const active=await page.evaluate(()=>{const gl=document.getElementById('c').getContext('webgl'),p=gl.getParameter(gl.CURRENT_PROGRAM);return !!gl.getUniformLocation(p,'heading')});assert.ok(active,'3D actor shader must be active, not atlas fallback');}
