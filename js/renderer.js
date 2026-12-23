@@ -171,6 +171,17 @@ void main(){
   }
   color=mix(color,blood,min(1.,anger*1.48));
  }
+ // Match the terrain's distance fog, and put distant silhouettes in the same atmosphere.
+ vec3 horizon=mix(vec3(.047,.066,.086),vec3(.077,.025,.031),anger);
+ color=mix(horizon,color,smoothstep(0.,.15,h));
+ float az=atan(r.x,r.z);
+ float farRidge=.095+.025*sin(az*3.+1.5)+.016*sin(az*7.+.8)+.006*sin(az*17.+2.1);
+ float midRidge=.067+.022*sin(az*4.-.6)+.015*sin(az*9.+2.)+.005*sin(az*23.);
+ float nearRidge=.042+.019*sin(az*5.+.4)+.012*sin(az*11.-1.)+.006*sin(az*27.);
+ float mountainBase=smoothstep(-.005,.023,r.y);
+ color=mix(color,horizon*.88,mountainBase*(1.-smoothstep(farRidge-.004,farRidge+.004,r.y))*.90);
+ color=mix(color,horizon*.73,mountainBase*(1.-smoothstep(midRidge-.003,midRidge+.003,r.y))*.94);
+ color=mix(color,horizon*.57,mountainBase*(1.-smoothstep(nearRidge-.002,nearRidge+.002,r.y))*.94);
  vec3 m=normalize(vec3(-.30,.26,.92));float d=length(r-m);float halo=exp(-d*15.)*.105+exp(-d*49.)*.12;
  float disk=1.-smoothstep(.014,.017,d);float crater=sin(r.x*740.)*sin(r.y*570.)*.07;
  color+=mix(vec3(.52,.65,.82),vec3(.35,.035,.025),red)*halo;
