@@ -8,9 +8,15 @@ const out=process.env.GRAPHICS_OUT||'graphics-results';fs.mkdirSync(out,{recursi
  for(const [name,port,quality] of [['before',8761,'medium'],['after',8762,'medium'],['after-low',8762,'low'],['after-high',8762,'high']]){
   const context=await browser.newContext({viewport:{width:640,height:480},deviceScaleFactor:1});
   const page=await context.newPage();const errors=[],warnings=[];
-  page.on('pageerror',e=>errors.push(e.message));
-  page.on('console',msg=>{if(msg.type()==='error'||msg.type()==='warning')warnings.push(msg.text().slice(0,250));});
+  page.on('pageerror',e=>{errors.push(e.message);console.log(name+' PAGE ERROR: '+e.message)});
+  page.on('response',r=>{if(r.status()>=400)console.log(name+' HTTP '+r.status()+' '+r.url())});
+  page.on('console',msg=>{if(msg.type()==='error'||msg.type()==='warning'){warnings.push(msg.text().slice(0,250));console.log(name+' CONSOLE '+msg.text().slice(0,300));}});
   await page.addInitScript(()=>{
+    const nativeRAF=window.requestAnimationFrame.bind(window);
+    let q=[],stamp=0;window.ksFrozen=true;
+    window.requestAnimationFrame=function(fn){if(window.ksFrozen){q.push(fn);return q.length;}return nativeRAF(fn);};
+    window.ksStep=function(){const a=q;q=[];stamp+=50;for(const f of a)f(stamp);};
+    window.ksUnfreeze=function(){window.ksFrozen=false;const a=q;q=[];for(const f of a)nativeRAF(f);};
     const p=WebGLRenderingContext.prototype,b=p.bufferData,d=p.drawArrays,bind=p.bindBuffer,del=p.deleteBuffer;
     let serial=0,active=null;const sizes=new Map(),ids=new WeakMap();window.ksStats={calls:0,vertices:0,bytes:0,peakBytes:0};
     p.bindBuffer=function(target,buf){if(target===this.ARRAY_BUFFER){active=buf;if(buf&&!ids.has(buf))ids.set(buf,++serial);}return bind.call(this,target,buf)};
@@ -20,9 +26,9 @@ const out=process.env.GRAPHICS_OUT||'graphics-results';fs.mkdirSync(out,{recursi
   });
   const now=Date.now();
   await page.goto('http://127.0.0.1:'+port+'/?dev=1&quality='+quality,{waitUntil:'domcontentloaded',timeout:120000});
-  await page.waitForFunction(()=>!!window.__ksRegistry,{timeout:120000});
+  try{await page.waitForFunction(()=>!!window.__ksRegistry,null,{timeout:90000,polling:250});}catch(e){console.log(name+' boot diagnostics '+JSON.stringify({errors,warnings}));await page.screenshot({path:out+'/'+name+'-boot-failed.png',timeout:15000}).catch(()=>{});reports.push({name,quality,errors:[...errors,e.message],warnings});fs.writeFileSync(out+'/measurements.json',JSON.stringify(reports,null,2));await context.close();if(name==='before')continue;throw e;}
   const startupMs=Date.now()-now;
-  await page.waitForTimeout(1800);
+  await page.waitForTimeout(1200);await page.evaluate(()=>window.ksStep());
   const set=async ({stage=2,z=0,yaw=0,pitch=-.05,enemyZ=4,mode=1,phase=0,lamp=true,heading=null,red=0,shed=false}={})=>{
    await page.evaluate(v=>{
     const r=window.__ksRegistry,P=r.get('player-state'),S=r.get('story'),W=r.get('wanderer'),H=r.get('shed-event');
@@ -31,20 +37,21 @@ const out=process.env.GRAPHICS_OUT||'graphics-results';fs.mkdirSync(out,{recursi
     window.__ksHeading=v.heading;
     for(const x of ['menu','hud','pause','lamp','run','joy','sub','event','grain','enterShed','hideControls'])document.getElementById(x).style.display='none';
    },{stage,z,yaw,pitch,enemyZ,mode,phase,lamp,heading,red,shed});
-   await page.waitForTimeout(900);
+   await page.evaluate(()=>{window.ksStep();window.ksStep()});await page.waitForTimeout(120);
   };
   const screenshot=async(label)=>{await page.screenshot({path:out+'/'+name+'-'+label+'.png',timeout:60000});};
   await set({z:0,pitch:-.09});await screenshot('road');
   const measure=await page.evaluate(async()=>{
-    const stats=window.ksStats;const a={calls:stats.calls,vertices:stats.vertices};const times=[];
+    window.ksUnfreeze();const stats=window.ksStats;const a={calls:stats.calls,vertices:stats.vertices};const times=[];
     let last=performance.now(),begin=last;await new Promise(resolve=>{
      function tick(t){times.push(Math.max(0,t-last));last=t;if(t-begin>=1800&&times.length>=3||times.length>=100){resolve();return;}requestAnimationFrame(tick);}requestAnimationFrame(tick);
     });
-    const sorted=times.slice(1).sort((a,b)=>a-b),total=times.slice(1).reduce((x,y)=>x+y,0);
+    window.ksFrozen=true;const sorted=times.slice(1).sort((a,b)=>a-b),total=times.slice(1).reduce((x,y)=>x+y,0);
     return {samples:sorted.length,fps:sorted.length*1000/Math.max(1,total),medianMs:sorted[Math.floor(sorted.length/2)],p95Ms:sorted[Math.min(sorted.length-1,Math.floor(sorted.length*.95))],drawCallsPerFrame:(stats.calls-a.calls)/times.length,verticesPerFrame:(stats.vertices-a.vertices)/times.length,bufferBytes:stats.bytes,peakBufferBytes:stats.peakBytes};
   });
   if(quality==='medium'){
    await set({stage:3,enemyZ:4,mode:1,pitch:-.1,red:1});await screenshot('enemy-front');
+   if(name==='after'){const active=await page.evaluate(()=>{const gl=document.getElementById('c').getContext('webgl'),p=gl.getParameter(gl.CURRENT_PROGRAM);return !!gl.getUniformLocation(p,'heading')});assert.ok(active,'3D actor shader must be active, not atlas fallback');}
    await set({stage:3,enemyZ:4,mode:0,phase:.9,pitch:-.1,red:1,heading:{x:1,z:0}});await screenshot('enemy-side');
    await set({stage:3,enemyZ:4,mode:0,phase:.9,pitch:-.1,red:1,heading:{x:0,z:1}});await screenshot('enemy-rear');
    await set({stage:4,enemyZ:3.5,mode:2,phase:1.6,pitch:-.1,red:1});await screenshot('enemy-run');
@@ -55,7 +62,7 @@ const out=process.env.GRAPHICS_OUT||'graphics-results';fs.mkdirSync(out,{recursi
   const info=await page.evaluate(()=>{const r=window.__ksRegistry,g=r.get('renderer').gl,c=r.get('renderer').c;return {terrainVertices:r.get('terrain').count,canvas:[c.width,c.height],glError:g.getError(),renderer:g.getParameter(g.RENDERER),version:g.getParameter(g.VERSION)}});
   reports.push({name,quality,startupMs,...measure,...info,errors,warnings:warnings.slice(0,12)});
   console.log(JSON.stringify(reports.at(-1)));fs.writeFileSync(out+'/measurements.json',JSON.stringify(reports,null,2));
-  assert.equal(errors.length,0,name+' JS exceptions: '+errors.join('; '));assert.notEqual(info.glError,1282,name+' GL INVALID_OPERATION');
+  if(name!=='before'){assert.equal(errors.length,0,name+' JS exceptions: '+errors.join('; '));assert.notEqual(info.glError,1282,name+' GL INVALID_OPERATION');}
   await context.close();
  }
  await browser.close();

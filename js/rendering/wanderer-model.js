@@ -100,7 +100,7 @@ function pose(mode,phase){
 function skinned(mode,phase){
  const m=pose(mode,phase),out=verts.map(v=>{
   const a=m[v.b0],b=m[v.b1],pa=add(a.p,mv(a.r,sub(v.p,B[v.b0].p))),pb=add(b.p,mv(b.r,sub(v.p,B[v.b1].p)));
-  return {p:pa.map((x,i)=>x*(1-v.w)+pb[i]*v.w),n:norm(mv(a.r,v.n).map((x,i)=>x*(1-v.w)+mv(b.r,v.n)[i]*v.w)),v};
+  const na=mv(a.r,v.n),nb=mv(b.r,v.n);return {p:pa.map((x,i)=>x*(1-v.w)+pb[i]*v.w),n:norm(na.map((x,i)=>x*(1-v.w)+nb[i]*v.w)),v};
  });
  return out;
 }
@@ -115,7 +115,7 @@ uniform vec3 eye,origin;uniform float yaw,pitch,aspect,heading;
 varying vec3 N,W;varying vec4 UV;varying vec2 S;
 void main(){float c=cos(heading),s=sin(heading);vec3 w=origin+vec3(p.x*c+p.z*s,p.y,-p.x*s+p.z*c);N=vec3(n.x*c+n.z*s,n.y,-n.x*s+n.z*c);W=w;UV=uv;S=style;vec3 d=w-eye;float cs=cos(yaw),sn=sin(yaw),cp=cos(pitch),sp=sin(pitch);vec3 v=vec3(d.x*cs-d.z*sn,d.y,d.x*sn+d.z*cs);v=vec3(v.x,v.y*cp-v.z*sp,v.z*cp+v.y*sp);gl_Position=vec4(v.x*1.28/aspect,v.y*1.28,1.0002*v.z-.12,v.z);}
 `));gl.attachShader(p,shader(gl.FRAGMENT_SHADER,`
-precision mediump float;
+precision highp float;
 varying vec3 N,W;varying vec4 UV;varying vec2 S;uniform sampler2D front,rear;uniform vec3 eye,forward;uniform float lamp,red;
 void main(){
  vec4 a=texture2D(front,UV.xy),b=texture2D(rear,UV.zw);

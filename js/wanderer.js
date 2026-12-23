@@ -46,8 +46,8 @@ const peekFrame={t:ctx.renderer.gl.createTexture(),ready:false};const peekImage=
 const player=ctx['player-state'],rear=!peek&&mode!==1&&rearFacing(heading,player.px-ex,player.pz-ez),f=peek?peekFrame:rear?rearAtlas:frontAtlas;
 if(!f.ready)return;
 // Road-only 3D model, preserving the close-up portrait and indoor staging.
-// Low quality retains the proven atlas rendering to reduce CPU/GPU load.
-if(!peek&&!ctx["shed-event"].inside&&ctx.story.stage>=3&&ctx.story.stage<=4&&model&&frontAtlas.ready&&rearAtlas.ready&&ctx.renderer.quality.level>0){
+// All presets use the small rig when available; original atlas is the fallback.
+if(!peek&&!ctx["shed-event"].inside&&ctx.story.stage>=3&&ctx.story.stage<=4&&model&&frontAtlas.ready&&rearAtlas.ready){
  const d=Math.hypot(player.px-ex,player.pz-ez);
  if(d<45&&(player.lamp||d<14)){
  const angle=heading?Math.atan2(heading.x,heading.z):Math.atan2(player.px-ex,player.pz-ez);
