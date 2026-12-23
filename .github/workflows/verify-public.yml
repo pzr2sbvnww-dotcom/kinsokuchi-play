@@ -27,13 +27,13 @@ jobs:
           node --input-type=commonjs <<'JS'
           const {chromium}=require('playwright'), assert=require('node:assert/strict');
           (async()=>{
-            let marker='';for(let i=0;i<36;i++){try{marker=(await (await fetch(process.env.GAME_URL+'version.txt?verify=e06fc0802b4e-'+i)).text()).trim();if(marker==='e06fc0802b4ef57eb4ee208b34d4855ccf948288')break}catch{}await new Promise(r=>setTimeout(r,10000))}assert.equal(marker,'e06fc0802b4ef57eb4ee208b34d4855ccf948288');
+            let marker='';for(let i=0;i<36;i++){try{marker=(await (await fetch(process.env.GAME_URL+'version.txt?verify=fce9f5fdf93a-'+i)).text()).trim();if(marker==='fce9f5fdf93a1365470cf45d2b9aca972db957b1')break}catch{}await new Promise(r=>setTimeout(r,10000))}assert.equal(marker,'fce9f5fdf93a1365470cf45d2b9aca972db957b1');
             const browser=await chromium.launch({headless:true,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
             try{
               const errors=[],test=process.env.TEST_CASE;
               const context=await browser.newContext({viewport:{width:320,height:568},hasTouch:true});
               context.setDefaultTimeout(90000);context.setDefaultNavigationTimeout(90000);
-              let page;async function fresh(){if(page)await page.close();page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400&&!r.url().endsWith('favicon.ico'))errors.push(r.status()+' '+r.url())});await page.goto(process.env.GAME_URL+(test==='startup'?'?verify=horizon1-e06fc0802b4e':'?dev=1&verify=horizon1-e06fc0802b4e'),{waitUntil:'domcontentloaded'});await page.locator('#start').waitFor()}
+              let page;async function fresh(){if(page)await page.close();page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400&&!r.url().endsWith('favicon.ico'))errors.push(r.status()+' '+r.url())});await page.goto(process.env.GAME_URL+(test==='startup'?'?verify=graphics1-fce9f5fdf93a':'?dev=1&verify=graphics1-fce9f5fdf93a'),{waitUntil:'domcontentloaded'});await page.locator('#start').waitFor()}
               await context.addInitScript(()=>{
                 let q=[],t=0,i=0,render=true;
                 const p=WebGLRenderingContext.prototype,locations=new WeakMap(),oldLocation=p.getUniformLocation,oldUniform=p.uniform1f;
@@ -54,7 +54,7 @@ jobs:
               await fresh();assert.ok(await page.evaluate(()=>!!document.getElementById('c').getContext('webgl')));await frames(2);
               const checkpoint=async(id)=>{if(!await visible('#menu'))await click('#pause');await click('[data-checkpoint="'+id+'"]');await frames(3)};
               if(test==='startup'){
-                assert.equal(await $('#devCheckpoints').count(),0);
+                assert.equal(await $('#devCheckpoints').count(),0);assert.equal(await $('#graphicsQuality option').count(),3);await $('#graphicsQuality').selectOption('high');await frames(2);assert.equal(await $('#graphicsQuality').inputValue(),'high');await $('#graphicsQuality').selectOption('low');await frames(2);console.log('PASS low/medium/high quality menu and high-quality WebGL frame');
                 await $('#start').tap();assert.ok(await visible('#event'));await $('#playerName').fill('テスト');await click('#next');
                 for(let i=0;i<19;i++)await click('#next');
                 assert.equal(await visible('#event'),false);assert.match(await text('#dialogText'),/疲れた/);
