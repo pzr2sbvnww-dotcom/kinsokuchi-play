@@ -54,11 +54,12 @@ vec3 ksPhysical(vec3 color,vec3 n,vec3 d,float dist,float k,float lamp,float con
  float contact=s.z*mix(.69,1.,smoothstep(-.22,.42,wp.y));
  vec3 radiance=base*sky*hemi*contact+ksBRDF(base,n,moonDir,v,rough,metal)*vec3(.25,.32,.43);
  float falloff=1./(1.+dist*dist*.047);
- radiance+=ksBRDF(base,n,v,v,rough,metal)*vec3(3.9,3.44,2.7)*lamp*cone*falloff*shadow;
+ radiance+=ksBRDF(base,n,v,v,rough,metal)*vec3(4.6,4.0,3.15)*lamp*cone*falloff*shadow;
  if(abs(k-1.)<.45)radiance+=base*vec3(.28,.34,.19)*abs(dot(n,moonDir))*.32;
  if(abs(k-5.)<.45){
-  float F=.022+.50*pow(1.-abs(dot(n,v)),5.);
-  radiance=mix(radiance,sky*.22,F); 
+  float F=.022+.29*pow(1.-abs(dot(n,v)),5.);
+  radiance=mix(radiance,sky*.085,F);
+  float glint=pow(max(0.,dot(reflect(-moonDir,n),v)),65.);radiance+=glint*vec3(.09,.12,.15); 
  }
  // Reinhard shoulder only on highlights, retain the night exposure.
  return ksDisplay(radiance/(1.+radiance*.46));
