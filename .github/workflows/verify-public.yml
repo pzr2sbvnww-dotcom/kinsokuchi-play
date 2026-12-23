@@ -27,13 +27,13 @@ jobs:
           node --input-type=commonjs <<'JS'
           const {chromium}=require('playwright'), assert=require('node:assert/strict');
           (async()=>{
-            let marker='';for(let i=0;i<36;i++){try{marker=(await (await fetch(process.env.GAME_URL+'version.txt?verify=b8de346467d6-'+i)).text()).trim();if(marker==='b8de346467d62c8db3bb435f3d95bd4a95810264')break}catch{}await new Promise(r=>setTimeout(r,10000))}assert.equal(marker,'b8de346467d62c8db3bb435f3d95bd4a95810264');
+            let marker='';for(let i=0;i<36;i++){try{marker=(await (await fetch(process.env.GAME_URL+'version.txt?verify=ea40e192bb80-'+i)).text()).trim();if(marker==='ea40e192bb800f512eb1107f97104445715b51c2')break}catch{}await new Promise(r=>setTimeout(r,10000))}assert.equal(marker,'ea40e192bb800f512eb1107f97104445715b51c2');
             const browser=await chromium.launch({headless:true,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
             try{
               const errors=[],test=process.env.TEST_CASE;
               const context=await browser.newContext({viewport:{width:320,height:568},hasTouch:true});
               context.setDefaultTimeout(90000);context.setDefaultNavigationTimeout(90000);
-              let page;async function fresh(){if(page)await page.close();page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400&&!r.url().endsWith('favicon.ico'))errors.push(r.status()+' '+r.url())});await page.goto(process.env.GAME_URL+(test==='startup'?'?verify=rift3-b8de346467d6':'?dev=1&verify=rift3-b8de346467d6'),{waitUntil:'domcontentloaded'});await page.locator('#start').waitFor()}
+              let page;async function fresh(){if(page)await page.close();page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400&&!r.url().endsWith('favicon.ico'))errors.push(r.status()+' '+r.url())});await page.goto(process.env.GAME_URL+(test==='startup'?'?verify=rift3-ea40e192bb80':'?dev=1&verify=rift3-ea40e192bb80'),{waitUntil:'domcontentloaded'});await page.locator('#start').waitFor()}
               await context.addInitScript(()=>{
                 let q=[],t=0,i=0,render=true;
                 const p=WebGLRenderingContext.prototype,locations=new WeakMap(),oldLocation=p.getUniformLocation,oldUniform=p.uniform1f;
@@ -201,6 +201,7 @@ jobs:
                 
               }
               if(test==='timed'){
+                await click('#soumeiTest');await move('w',90);assert.equal(await text('#dialogText'),'建物……？');await frames(65);assert.equal(await text('#dialogText'),'建物……？');await move('w',60);assert.equal(await text('#dialogText'),'');await move('w',50);assert.equal(await text('#dialogText'),'さっきまで無かったのに……');await move('w',55);assert.equal(await text('#dialogText'),'');console.log('PASS farmhouse approach captions proceed during movement without taps');
                 await checkpoint('peek');await frames(98);assert.equal(await text('#dialogText'),'会いたい……。');assert.equal(await visible('#dialogNext'),false);
                 await frames(61);assert.equal(await text('#dialogText'),'寂しいよ……。');await frames(61);assert.equal(await text('#dialogText'),'');
                 await frames(40);assert.equal(await text('#dialogText'),'……まずい。');await frames(62);assert.equal(await text('#dialogText'),'');
