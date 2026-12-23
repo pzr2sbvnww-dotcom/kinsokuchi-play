@@ -3,7 +3,7 @@ export const dependencies = ["audio-system","dialogue","dom","player-state","she
 export function init(ctx){
 let lookStart=null;
 let stage=0,walk=0,red=0,modal=false,intro=false,calltime=0,encounter=0;const grain=ctx.dom.$('grain'),gc=grain.getContext('2d');grain.width=180;grain.height=320;let gi=gc.createImageData(180,320),gt=0,grainLevel=0;
-let playerName='主人公';try{playerName=localStorage.getItem('kinsokuchiName')||playerName}catch(e){}const alienLines=new Set(['やっと見つけた！！！！！','はははははははは！！！！','……光だ','…どこだ～？','ここにいるのか～？','ここにいるんだろ～？','……何か聞こえるぞ。','……寂しいよ……','待ってくれよ！！','お～い……！']);function say(t,d=3){ctx.dialogue.show(t,{name:alienLines.has(t)?'？？？':'',duration:d})}function clearDialogue(){ctx.dialogue.clear()}
+let playerName='主人公';try{playerName=localStorage.getItem('kinsokuchiName')||playerName}catch(e){}const alienLines=new Set(['やっと見つけた！！！！！','はははははははは！！！！','……光だ','…どこだ～？','ここにいるのか～？','ここにいるんだろ～？','……何か聞こえるぞ。','……寂しいよ……','待ってくれよ！！','お～い……！']);function say(t,d=3){ctx.dialogue.show(t,{name:alienLines.has(t)?'？？？':'',autoSeconds:stage===4&&ctx.wanderer.mode===2&&!ctx['shed-event'].inside?d:0})}function clearDialogue(){ctx.dialogue.clear()}
 function setDialogueLock(enabled){modal=enabled;stopInput()}
 function stopInput(){ctx["player-state"].axes=[0,0];ctx["player-state"].keys={};ctx["player-state"].joy=ctx["player-state"].look=null;ctx.dom.$('joy').style.display='none'}
 function show(html,fn){clearDialogue();modal=true;stopInput();ctx.dom.$('event').style.display='grid';ctx.dom.$('panel').innerHTML=html;ctx.dom.$('next').onclick=fn}
