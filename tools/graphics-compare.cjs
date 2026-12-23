@@ -64,6 +64,13 @@ const out=process.env.GRAPHICS_OUT||'graphics-results';fs.mkdirSync(out,{recursi
    await set({stage:3,enemyZ:4,mode:0,phase:.9,pitch:-.1,red:1,heading:{x:1,z:0}});await screenshot('enemy-side');
    await set({stage:3,enemyZ:4,mode:0,phase:.9,pitch:-.1,red:1,heading:{x:0,z:1}});await screenshot('enemy-rear');
    await set({stage:4,enemyZ:3.5,mode:2,phase:1.6,pitch:-.1,red:1});await screenshot('enemy-run');
+   await set({stage:3,enemyZ:2.15,mode:1,pitch:-.16,red:1});await screenshot('enemy-close');
+   // Inspect the reaching arms and stance/suspension through one complete run cycle.
+   if(name==='after'||name==='before')for(let i=0;i<6;i++){
+    const phase=i*2*Math.PI/.86/6;
+    await set({stage:4,enemyZ:3.1,mode:2,phase,pitch:-.14,red:1});await screenshot('run-front-'+i);
+    await set({stage:4,enemyZ:3.1,mode:2,phase,pitch:-.14,red:1,heading:{x:1,z:0}});await screenshot('run-side-'+i);
+   }
    await set({stage:3,enemyZ:14,mode:0,phase:1.1,pitch:0,red:1});await screenshot('enemy-far');
    await set({stage:3,enemyZ:4,mode:1,pitch:-.1,red:1,lamp:false});await screenshot('enemy-dark');
    await set({stage:3,z:-19,yaw:Math.PI*.8,pitch:0,enemyZ:39,shed:true,red:1});await screenshot('shed');

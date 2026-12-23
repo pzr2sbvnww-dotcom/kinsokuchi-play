@@ -1,8 +1,9 @@
-// Original phase-1 rig: lofted anatomical surfaces, per-ring skin weights,
+// Phase-2 rig: lofted anatomical surfaces, per-ring skin weights,
 // projected color from the game's existing front/rear art. No external models.
 // The game still owns position, heading, phase, attacks, and event progression.
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
-const I=[1,0,0,0,1,0,0,0,1];
+const TAU=Math.PI*2;
+export const HEAD_SCALE=Object.freeze([1.25,1.20,1.18]);
 function mul(a,b){return Array.from({length:9},(_,i)=>{let r=Math.floor(i/3)*3,c=i%3;return a[r]*b[c]+a[r+1]*b[c+3]+a[r+2]*b[c+6]});}
 function rot(x,z){let c=Math.cos(x),s=Math.sin(x),a=Math.cos(z),b=Math.sin(z);return [a,-b,0,c*b,c*a,-s,s*b,s*a,c];}
 function mv(m,v){return [m[0]*v[0]+m[1]*v[1]+m[2]*v[2],m[3]*v[0]+m[4]*v[1]+m[5]*v[2],m[6]*v[0]+m[7]*v[1]+m[8]*v[2]];}
@@ -34,11 +35,49 @@ function loft(rings,steps,material,face=false){
     zz-=Math.exp(-Math.pow((y-1.654)/.018,2))*Math.exp(-Math.pow((Math.abs(sn)-.42)/.23,2))*.014;
     zz-=Math.exp(-Math.pow((y-1.588)/.012,2))*f*.010;
    }
-   const n=norm([sn/Math.max(.012,rx),-((sn*sn*drx+cs*cs*drz)/Math.max(.023,(rx+rz)*.5)),cs/Math.max(.012,rz)]);
-   verts.push({p:[xx,y,zz],n,uv:[clamp((fx+sn*fw)/272,.002,.998)/4,clamp(fy/500,.002,.998)/2,clamp((bx-sn*bw)/200,.002,.998)/8,clamp(by/533,.002,.998)],side:cs,material,b0,b1,w});
+   // Mild asymmetric relief in loose cloth, and finer facial volumes. Keep
+   // original artwork/UVs while adding actual geometry rather than stretching a card.
+   const textile=material===0||material===3;
+   if(textile){
+    const fade=Math.sin(Math.PI*i/(rings.length-1));
+    const fold=fade*(.0035*Math.sin(t*5+y*24)+.0025*Math.sin(t*9-y*33));
+    xx+=sn*fold;zz+=cs*fold;
+   }
+   if(face&&cs>.15){
+    const cheek=Math.exp(-Math.pow((y-1.622)/.019,2))*Math.exp(-Math.pow((Math.abs(sn)-.66)/.23,2));
+    const brow=Math.exp(-Math.pow((y-1.674)/.012,2))*Math.exp(-Math.pow((Math.abs(sn)-.40)/.35,2));
+    const lips=Math.exp(-Math.pow((y-1.583)/.008,2))*Math.exp(-Math.pow(sn/.36,2));
+    zz+=cs*(.007*cheek+.007*brow+.004*lips);
+   }
+   let n=norm([sn/Math.max(.012,rx),-((sn*sn*drx+cs*cs*drz)/Math.max(.023,(rx+rz)*.5)),cs/Math.max(.012,rz)]);
+   let yy=y;
+   if(b0===head&&b1===head){
+    // Pivot at lower skull, not at ground: larger head, unchanged neck/height of feet.
+    xx*=HEAD_SCALE[0];yy=1.56+(y-1.56)*HEAD_SCALE[1];zz*=HEAD_SCALE[2];
+    n=norm(n.map((v,j)=>v/HEAD_SCALE[j]));
+   }
+   verts.push({p:[xx,yy,zz],n,uv:[clamp((fx+sn*fw)/272,.002,.998)/4,clamp(fy/500,.002,.998)/2,clamp((bx-sn*bw)/200,.002,.998)/8,clamp(by/533,.002,.998)],side:cs,material,b0,b1,w});
   }
  }
+ const indexStart=indices.length;
  for(let i=0;i<rings.length-1;i++)for(let j=0;j<steps;j++){if(material===2&&i<rings.length-2&&Math.cos((j+.5)/steps*Math.PI*2)>.48)continue;let a=start+i*(steps+1)+j,b=a+steps+1;indices.push(a,b,a+1,a+1,b,b+1);}
+ // Area-weighted normals from actual sculpture, blended at thin joins.
+ // Match each triangle normal to the rig's original outward direction.
+ const sums=Array.from({length:verts.length-start},()=>[0,0,0]);
+ for(let i=indexStart;i<indices.length;i+=3){
+  const ids=indices.slice(i,i+3),p=verts[ids[0]].p,q=verts[ids[1]].p,r=verts[ids[2]].p;
+  const u=sub(q,p),v=sub(r,p),c=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
+  const normal=verts[ids[0]].n,sign=c.reduce((sum,x,j)=>sum+x*normal[j],0)<0?-1:1;
+  for(const id of ids)sums[id-start]=sums[id-start].map((x,j)=>x+sign*c[j]);
+ }
+ for(let i=0;i<rings.length;i++){
+  const l=i*(steps+1),r=l+steps;const seam=add(sums[l],sums[r]);sums[l]=seam;sums[r]=seam;
+ }
+ const blend=face?.68:material===0||material===3?.56:.35;
+ for(let j=0;j<sums.length;j++){
+  if(Math.hypot(...sums[j])<1e-9)continue;
+  const v=verts[start+j],g=norm(sums[j]);v.n=norm(v.n.map((x,k)=>mix(x,g[k],blend)));
+ }
 }
 // Torso is a continuous jacket silhouette with an uneven lower hem, waist,
 // ribcage, shoulders, collar and neck. Sleeves overlap its shoulder seam.
@@ -72,30 +111,79 @@ for(const {s,arm,elbow,hand,thigh,shin,foot} of limbs){
  // Tapered finger meshes, distinct articulated silhouette, not cylinders.
  for(let k=0;k<4;k++){const x=s*.28+(k-1.5)*.016,len=.068-.008*Math.abs(k-1.3);
   loft([[.745-len,x,.022,.005,.006,L?78:204,3,283,bx,3,317,hand],[.72,x,.016,.007,.007,L?78:204,4,276,bx,4,310,hand],[.759,x,0,.009,.010,L?76:205,4,267,bx,4,303,hand]],8,1);}
+ // Opposable thumb rests diagonally inside the open reaching hand.
+ const tx=s*.247;
+ loft([[.735,tx-s*.014,.025,.006,.008,L?66:210,4,275,bx,4,312,hand],
+       [.761,tx-s*.008,.018,.011,.011,L?68:211,5,269,bx,5,307,hand],
+       [.801,tx,.005,.014,.014,L?69:211,6,258,bx,5,299,hand]],10,1);
  const lx=L?108:163,rx=L?65:133;
  loft([[.095,s*.107,0,.061,.064,lx,20,435,rx,22,471,foot,shin,.55],[.17,s*.107,0,.064,.068,lx,22,420,rx,22,453,shin],[.28,s*.105,0,.071,.078,lx,24,380,rx,24,418,shin],[.45,s*.105,.006,.081,.081,lx,26,330,rx,26,374,shin,thigh,.45],[.56,s*.105,0,.088,.084,lx,28,306,rx,29,338,thigh,shin,.20],[.72,s*.103,0,.099,.094,lx,36,263,rx,30,290,thigh],[.88,s*.091,0,.101,.109,lx,38,220,rx,32,247,thigh,hip,.45]],24,3);
  loft([[.018,s*.107,.035,.065,.113,lx,20,481,rx,19,498,foot],[.055,s*.107,.035,.069,.12,lx,22,471,rx,20,493,foot],[.105,s*.107,.017,.063,.088,lx,20,449,rx,20,478,foot],[.14,s*.107,0,.052,.058,lx,17,440,rx,17,466,foot,shin,.25]],20,4);
 }
 export const RIG_INFO=Object.freeze({bones:B.length,vertices:verts.length,triangles:indices.length/3});
+// Phase remains owned by gameplay. Only its visual mapping changes.
+// 14/16 phase units per second maps to ~3.8/4.3 footfalls per second.
+const frac=v=>v-Math.floor(v);
+function mix(a,b,t){return a+(b-a)*t;}
+export function runGait(phase){
+ const cycle=frac(phase*.86/TAU),step=frac(cycle*2),stance=.40;
+ const planted=step<stance*2;
+ const q=planted?step/(stance*2):(step-stance*2)/(1-stance*2);
+ const hipY=planted?.702+.052*Math.sin(Math.PI*q):.702+.087*4*q*(1-q);
+ return {cycle,hipY,planted,feet:[0,.5].map(offset=>{
+  const f=frac(cycle+offset),contact=f<stance;
+  if(contact){const u=f/stance;return {contact,z:mix(.423,-.423,u),y:.12,pitch:.09*Math.sin(Math.PI*2*u)};}
+  const u=(f-stance)/(1-stance),u2=u*u,u3=u2*u;
+  const z=(2*u3-3*u2+1)*(-.423)+(u3-2*u2+u)*(-.42)+(-2*u3+3*u2)*.423+(u3-u2)*(-.42);
+  return {contact,z,y:.12+Math.pow(Math.sin(Math.PI*u),1.05)*(.30+.08*Math.cos(Math.PI*u)),pitch:mix(.42,-.08,u)*Math.sin(Math.PI*u)};
+ })};
+}
+// Solve the sagittal leg chain towards a planted/swing ankle target.
+// Knee always bends backwards relative to the thigh; ankle counter-rotates.
+function legIK(y,z){
+ const upper=.38,lower=.36,d=clamp(Math.hypot(y,z),.025,upper+lower-.001);
+ const thigh=Math.atan2(-z,-y)-Math.acos(clamp((upper*upper+d*d-lower*lower)/(2*upper*d),-1,1));
+ const knee=Math.acos(clamp((d*d-upper*upper-lower*lower)/(2*upper*lower),-1,1));
+ return {thigh,knee};
+}
 function pose(mode,phase){
- const t=phase*1.28,moving=mode!==1,run=mode===2,angles=B.map(()=>[0,0]);
- const bob=moving?(run?.034:.016)*(1-Math.cos(t*2)):0;
- angles[spine]=[run?.27:.075,moving?.045*Math.sin(t):.02];
- angles[neck]=[run?-.14:-.02,0];angles[head]=[.035,moving?.035*Math.sin(t*.5):.02];
- for(const {s,arm,elbow,hand,thigh,shin,foot} of limbs){
-  const u=t+(s>0?Math.PI:0),swing=moving?Math.sin(u):0;
-  angles[thigh]=[-swing*(run?.76:.39),s*.025];
-  angles[shin]=[moving?Math.max(0,-swing)*(run?1.12:.57):.06,0];
-  angles[foot]=[-angles[thigh][0]-angles[shin][0]+(moving?.09*Math.cos(u):0),0];
-  angles[arm]=[run?-1.05+swing*.18:swing*.28,s*.085];
-  angles[elbow]=[run?-.39:-.08-Math.max(0,swing)*.22,0];angles[hand]=[-.06,0];
+ const moving=mode!==1,run=mode===2,gait=run?runGait(phase):null,t=run?gait.cycle*TAU:phase*1.28;
+ const angles=B.map(()=>[0,0]);
+ const bob=run?gait.hipY-.86:moving?.016*(1-Math.cos(t*2)):0;
+ const sway=run?.034*Math.sin(t):moving?.009*Math.sin(t):0;
+ // Big torso lurch, not an arm-pumping sprint: pelvis follows the rhythm,
+ // chest leans and rolls, neck stabilises the enlarged head.
+ angles[hip]=[run?.035*Math.sin(2*t):0,run?.036*Math.sin(t):0];
+ angles[spine]=[run?.29+.09*Math.cos(t*2):.075,run?.115*Math.sin(t+.22):moving?.045*Math.sin(t):.02];
+ angles[neck]=[run?-.16-.05*Math.cos(t*2):-.02,run?-.048*Math.sin(t+.22):0];
+ angles[head]=[run?.018*Math.sin(t*2):.035,run?-.025*Math.sin(t):moving?.035*Math.sin(t*.5):.02];
+ for(let j=0;j<limbs.length;j++){
+  const {s,arm,elbow,hand,thigh,shin,foot}=limbs[j],u=t+(s>0?Math.PI:0),swing=moving?Math.sin(u):0;
+  if(run){
+   const target=gait.feet[j],ik=legIK(target.y-gait.hipY,target.z);
+   angles[thigh]=[ik.thigh-angles[hip][0],s*.018];
+   angles[shin]=[ik.knee,0];
+   angles[foot]=[-ik.thigh-ik.knee+target.pitch,0];
+   // Two arms held out toward the victim. Tiny common reach pulses replace
+   // opposite-phase arm pumping; elbows and fingers remain slightly bent.
+   angles[arm]=[-1.55+.055*Math.cos(t*2)+s*.035,s*.04];
+   angles[elbow]=[-.23+.035*Math.sin(t*2),0];angles[hand]=[-.09,0];
+  }else{
+   angles[thigh]=[-swing*.39,s*.025];angles[shin]=[moving?Math.max(0,-swing)*.57:.06,0];
+   angles[foot]=[-angles[thigh][0]-angles[shin][0]+(moving?.09*Math.cos(u):0),0];
+   angles[arm]=[swing*.28,s*.085];angles[elbow]=[-.08-Math.max(0,swing)*.22,0];angles[hand]=[-.06,0];
+  }
  }
  const matrices=[];
  for(let i=0;i<B.length;i++){
   const b=B[i],local=rot(...angles[i]),parent=matrices[b.parent];
-  matrices.push(parent?{r:mul(parent.r,local),p:add(parent.p,mv(parent.r,sub(b.p,B[b.parent].p)))}:{r:local,p:add(b.p,[0,bob,0])});
+  matrices.push(parent?{r:mul(parent.r,local),p:add(parent.p,mv(parent.r,sub(b.p,B[b.parent].p)))}:{r:local,p:add(b.p,[sway,bob,0])});
  }
  return matrices;
+}
+export function sampleWandererPose(mode,phase){
+ const m=pose(mode,phase);
+ return {hip:m[hip].p,head:m[head].p,shoulders:limbs.map(l=>m[l.arm].p),hands:limbs.map(l=>m[l.hand].p),knees:limbs.map(l=>m[l.shin].p),ankles:limbs.map(l=>m[l.foot].p)};
 }
 function skinned(mode,phase){
  const m=pose(mode,phase),out=verts.map(v=>{
@@ -127,9 +215,26 @@ void main(){
  vec3 d=W-eye,v=-normalize(d),n=normalize(N);if(dot(n,v)<0.)n=-n;
  float dist=length(d),cone=smoothstep(.80,.965,dot(normalize(d),forward)),fall=lamp*cone/(1.+dist*dist*.041);
  float nl=max(0.,dot(n,v)),moon=max(0.,dot(n,normalize(vec3(-.45,.82,.25))));
- float rough=mat>.5&&mat<1.5?.64:.88,spec=pow(nl,mix(50.,9.,rough))*(mat>.5&&mat<1.5?.035:.014);
+ // Material-dependent micro-surface from local UVs (no sliding world noise).
+ float skin=step(.5,mat)*(1.-step(1.5,mat)),hair=step(1.5,mat)*(1.-step(2.5,mat)),denim=step(2.5,mat)*(1.-step(3.5,mat)),shoe=step(3.5,mat);
+ vec2 detail=mix(UV.zw*vec2(1600.,533.),UV.xy*vec2(1088.,1000.),f);
+ float nearDetail=1.-smoothstep(4.,12.,dist);
+ float yarn=sin(detail.x*3.4+detail.y*.7)*sin(detail.y*3.2-detail.x*.6);
+ float pores=sin(detail.x*2.2+sin(detail.y*1.7))*sin(detail.y*2.1);
+ float strands=sin(detail.x*3.2+sin(detail.y*.12)*1.5);
+ float micro=mix(yarn,pores,skin);micro=mix(micro,strands,hair);
+ color*=1.+micro*nearDetail*mix(.075,.035,skin);
+ float rough=mix(.88,.62,skin);rough=mix(rough,.78,denim);rough=mix(rough,.55,shoe);rough=mix(rough,.83,hair);
+ rough=clamp(rough+micro*.055*nearDetail,.40,.96);
+ vec3 tangent=normalize(cross(abs(n.y)>.95?vec3(1.,0.,0.):vec3(0.,1.,0.),n));
+ vec3 bitangent=cross(n,tangent);
+ n=normalize(n+(tangent*micro+bitangent*sin(detail.y*2.0+detail.x*.4))*.035*nearDetail);
+ nl=max(0.,dot(n,v));moon=max(0.,dot(n,normalize(vec3(-.45,.82,.25))));
+ float a2=pow(rough,4.),den=nl*nl*(a2-1.)+1.;
+ float spec=.04*a2/(3.14159*max(.02,den*den))*nl*.25;
+ vec3 skinScatter=vec3(.048,.025,.017)*skin*fall*(1.-nl)*nl;
  vec3 base=pow(color,vec3(2.2));vec3 amb=mix(vec3(.16,.23,.32),vec3(.26,.11,.11),red);
- vec3 lit=base*(amb*(.45+moon*.55)+vec3(1.35,1.16,.91)*fall*(.24+.76*nl))+spec*fall;
+ vec3 lit=base*(amb*(.45+moon*.55)+vec3(1.35,1.16,.91)*fall*(.24+.76*nl))+spec*fall+skinScatter;
  vec3 result=pow(lit/(1.+lit*.4),vec3(.4545));
  float fog=1.-exp(-max(0.,dist-20.)*.021);
  gl_FragColor=vec4(mix(result,mix(vec3(.047,.066,.086),vec3(.077,.025,.031),red),fog),1.);
@@ -146,7 +251,7 @@ void main(){
   gl.bindBuffer(gl.ARRAY_BUFFER,buf);
   if(key!==lastKey){
    const out=skinned(mode,phase);
-   // Ground lock with the lowest shoe sole, retaining stride and body bob.
+   // Correct sole penetration only; airborne running poses retain vertical lift.
    let min=0;for(const q of out)if(q.v.material===4)min=Math.min(min,q.p[1]-.018);
    let i=0;for(const idx of indices){const q=out[idx];data.set([q.p[0],q.p[1]-min,q.p[2],...q.n,...q.v.uv,q.v.side,q.v.material],i);i+=12;}
    gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);lastKey=key;

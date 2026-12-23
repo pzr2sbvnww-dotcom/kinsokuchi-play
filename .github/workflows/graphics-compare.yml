@@ -1,4 +1,4 @@
-name: Graphics phase 1 comparison
+name: Graphics phase 2 comparison
 on:
   push:
     branches: [graphics-phase1-check]
@@ -18,7 +18,7 @@ jobs:
           fetch-depth: 0
       - name: Prepare baseline and candidate
         run: |
-          git worktree add --detach /tmp/ks-before dab4bab390a076d8b8c0810c2994e26a29f414fe
+          git worktree add --detach /tmp/ks-before 8fc0b9047f59585a5a04cbb7336cdf293732d1a8
           curl --fail --location --retry 3 'https://github.com/user-attachments/files/36493185/kinsokuchi-pages-upload.zip' -o /tmp/game-media.zip
           echo '37d2b634affaebc8d0fde8a20a6ddf5a65fea6ebcad75a01332116763adc00ed  /tmp/game-media.zip' | sha256sum -c -
           python3 - <<'PY'
@@ -47,6 +47,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: graphics-phase1-${{ matrix.case }}
+          name: graphics-phase2-${{ matrix.case }}
           path: graphics-results/
           if-no-files-found: warn
