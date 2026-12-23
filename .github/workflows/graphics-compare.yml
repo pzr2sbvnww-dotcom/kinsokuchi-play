@@ -1,0 +1,46 @@
+name: Graphics phase 1 comparison
+on:
+  push:
+    branches: [graphics-phase1-check]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Prepare baseline and candidate
+        run: |
+          git worktree add --detach /tmp/ks-before dab4bab390a076d8b8c0810c2994e26a29f414fe
+          curl --fail --location --retry 3 'https://github.com/user-attachments/files/36493185/kinsokuchi-pages-upload.zip' -o /tmp/game-media.zip
+          echo '37d2b634affaebc8d0fde8a20a6ddf5a65fea6ebcad75a01332116763adc00ed  /tmp/game-media.zip' | sha256sum -c -
+          python3 - <<'PY'
+          import pathlib,zipfile
+          for root in [pathlib.Path('/tmp/ks-before'),pathlib.Path('.')]:
+              with zipfile.ZipFile('/tmp/game-media.zip') as a:
+                  for p in a.namelist():
+                      if p.endswith('/') or not (p.startswith('images/') or p.startswith('audio/') or p.endswith('.mp3')): continue
+                      path=root/p
+                      if '..' in pathlib.PurePosixPath(p).parts or path.exists(): continue
+                      path.parent.mkdir(parents=True,exist_ok=True);path.write_bytes(a.read(p))
+              p=root/'js/main.js';p.write_text(p.read_text()+'\nwindow.__ksRegistry=registry;\n')
+              p=root/'js/runtime.js';p.write_text(p.read_text().replace('ctx.wanderer.drawEnemy()', "ctx.wanderer.drawEnemy(false,'normal',window.__ksHeading||null)"))
+          PY
+      - name: Install Chromium
+        run: |
+          npm install --no-save --no-package-lock playwright@1.62.1
+          npx playwright install --with-deps chromium
+      - name: Capture and measure identical scenes
+        run: |
+          python3 -m http.server 8761 --directory /tmp/ks-before > /tmp/ks-before-server.log 2>&1 &
+          python3 -m http.server 8762 --directory . > /tmp/ks-after-server.log 2>&1 &
+          node tools/graphics-compare.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: graphics-phase1-comparison
+          path: graphics-results/
+          if-no-files-found: warn

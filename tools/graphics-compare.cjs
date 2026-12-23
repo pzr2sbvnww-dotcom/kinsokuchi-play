@@ -1,0 +1,62 @@
+// Local-only screenshot and timing harness, used in CI with two checked-out
+// game versions; no test hooks are shipped in the deployed game.
+const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs');
+const out=process.env.GRAPHICS_OUT||'graphics-results';fs.mkdirSync(out,{recursive:true});
+(async()=>{
+ const browser=await chromium.launch({headless:true,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+ const reports=[];
+ for(const [name,port,quality] of [['before',8761,'medium'],['after',8762,'medium'],['after-low',8762,'low'],['after-high',8762,'high']]){
+  const context=await browser.newContext({viewport:{width:640,height:480},deviceScaleFactor:1});
+  const page=await context.newPage();const errors=[],warnings=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('console',msg=>{if(msg.type()==='error'||msg.type()==='warning')warnings.push(msg.text().slice(0,250));});
+  await page.addInitScript(()=>{
+    const p=WebGLRenderingContext.prototype,b=p.bufferData,d=p.drawArrays,bind=p.bindBuffer,del=p.deleteBuffer;
+    let serial=0,active=null;const sizes=new Map(),ids=new WeakMap();window.ksStats={calls:0,vertices:0,bytes:0,peakBytes:0};
+    p.bindBuffer=function(target,buf){if(target===this.ARRAY_BUFFER){active=buf;if(buf&&!ids.has(buf))ids.set(buf,++serial);}return bind.call(this,target,buf)};
+    p.bufferData=function(target,data,usage){if(target===this.ARRAY_BUFFER&&active){sizes.set(ids.get(active),typeof data==='number'?data:data?.byteLength||0);window.ksStats.bytes=[...sizes.values()].reduce((a,b)=>a+b,0);window.ksStats.peakBytes=Math.max(window.ksStats.peakBytes,window.ksStats.bytes);}return b.call(this,target,data,usage)};
+    p.deleteBuffer=function(buf){if(buf)sizes.delete(ids.get(buf));return del.call(this,buf)};
+    p.drawArrays=function(mode,start,count){window.ksStats.calls++;window.ksStats.vertices+=count;return d.call(this,mode,start,count)};
+  });
+  const now=Date.now();
+  await page.goto('http://127.0.0.1:'+port+'/?dev=1&quality='+quality,{waitUntil:'domcontentloaded',timeout:120000});
+  await page.waitForFunction(()=>!!window.__ksRegistry,{timeout:120000});
+  const startupMs=Date.now()-now;
+  await page.waitForTimeout(1800);
+  const set=async ({stage=2,z=0,yaw=0,pitch=-.05,enemyZ=4,mode=1,phase=0,lamp=true,heading=null,red=0,shed=false}={})=>{
+   await page.evaluate(v=>{
+    const r=window.__ksRegistry,P=r.get('player-state'),S=r.get('story'),W=r.get('wanderer'),H=r.get('shed-event');
+    Object.assign(P,{px:0,pz:v.z,yaw:v.yaw,pitch:v.pitch,lamp:v.lamp,active:false});
+    Object.assign(S,{stage:v.stage,red:v.red});Object.assign(W,{ex:0,ez:v.enemyZ,mode:v.mode,phase:v.phase});H.shedVisible=v.shed;H.inside=false;H.escaped=false;
+    window.__ksHeading=v.heading;
+    for(const x of ['menu','hud','pause','lamp','run','joy','sub','event','grain','enterShed','hideControls'])document.getElementById(x).style.display='none';
+   },{stage,z,yaw,pitch,enemyZ,mode,phase,lamp,heading,red,shed});
+   await page.waitForTimeout(900);
+  };
+  const screenshot=async(label)=>{await page.screenshot({path:out+'/'+name+'-'+label+'.png',timeout:60000});};
+  await set({z:0,pitch:-.09});await screenshot('road');
+  const measure=await page.evaluate(async()=>{
+    const stats=window.ksStats;const a={calls:stats.calls,vertices:stats.vertices};const times=[];
+    let last=performance.now(),begin=last;await new Promise(resolve=>{
+     function tick(t){times.push(Math.max(0,t-last));last=t;if(t-begin>=1800&&times.length>=3||times.length>=100){resolve();return;}requestAnimationFrame(tick);}requestAnimationFrame(tick);
+    });
+    const sorted=times.slice(1).sort((a,b)=>a-b),total=times.slice(1).reduce((x,y)=>x+y,0);
+    return {samples:sorted.length,fps:sorted.length*1000/Math.max(1,total),medianMs:sorted[Math.floor(sorted.length/2)],p95Ms:sorted[Math.min(sorted.length-1,Math.floor(sorted.length*.95))],drawCallsPerFrame:(stats.calls-a.calls)/times.length,verticesPerFrame:(stats.vertices-a.vertices)/times.length,bufferBytes:stats.bytes,peakBufferBytes:stats.peakBytes};
+  });
+  if(quality==='medium'){
+   await set({stage:3,enemyZ:4,mode:1,pitch:-.1,red:1});await screenshot('enemy-front');
+   await set({stage:3,enemyZ:4,mode:0,phase:.9,pitch:-.1,red:1,heading:{x:1,z:0}});await screenshot('enemy-side');
+   await set({stage:3,enemyZ:4,mode:0,phase:.9,pitch:-.1,red:1,heading:{x:0,z:1}});await screenshot('enemy-rear');
+   await set({stage:4,enemyZ:3.5,mode:2,phase:1.6,pitch:-.1,red:1});await screenshot('enemy-run');
+   await set({stage:3,enemyZ:14,mode:0,phase:1.1,pitch:0,red:1});await screenshot('enemy-far');
+   await set({stage:3,enemyZ:4,mode:1,pitch:-.1,red:1,lamp:false});await screenshot('enemy-dark');
+   await set({stage:3,z:-19,yaw:Math.PI*.8,pitch:0,enemyZ:39,shed:true,red:1});await screenshot('shed');
+  }
+  const info=await page.evaluate(()=>{const r=window.__ksRegistry,g=r.get('renderer').gl,c=r.get('renderer').c;return {terrainVertices:r.get('terrain').count,canvas:[c.width,c.height],glError:g.getError(),renderer:g.getParameter(g.RENDERER),version:g.getParameter(g.VERSION)}});
+  reports.push({name,quality,startupMs,...measure,...info,errors,warnings:warnings.slice(0,12)});
+  console.log(JSON.stringify(reports.at(-1)));fs.writeFileSync(out+'/measurements.json',JSON.stringify(reports,null,2));
+  assert.equal(errors.length,0,name+' JS exceptions: '+errors.join('; '));assert.notEqual(info.glError,1282,name+' GL INVALID_OPERATION');
+  await context.close();
+ }
+ await browser.close();
+})().catch(e=>{console.error(e);process.exit(1)});
