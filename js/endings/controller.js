@@ -1,6 +1,6 @@
 import {RETURN_SPEED,RETURN_RUN_MULTIPLIER} from '../return-road.js?v=20261217-patrol20';
 import {createProgress} from './progress.js';
-import {ROUTES,JUNCTION} from './routes.js?v=20261218-rift3';
+import {ROUTES,JUNCTION} from './routes.js?v=20261223-control-log1';
 import {createJourney,advanceJourney,pathCenter,FIELD_BRANCH,FIELD_TRAP,LOOP_SHED,beginPursuit,startPursuit,restartPursuit,chaseCaught,trapCompanion,activeRifts} from './journey.js?v=20261218-rift3';
 export const dependencies=['dom','dialogue','player-state','story','audio-system'];
 import {playCue} from './sound.js?v=20261217-yard13';
@@ -9,7 +9,7 @@ export function init(ctx){
  const ui=$('endingUI'), buttons=$('endingOptions'), title=$('endingTitle'), detail=$('endingDetail'), fx=$('endingFX');
  let storage;try{storage=globalThis.localStorage}catch{}
  const progress=createProgress(storage);
- const HOLD_LOG_SECONDS=3.5;
+ const HOLD_LOG_SECONDS=3.5, WALK_LOG_SECONDS=3.5;
  let holdStarted=false;
  let shedKnocked=false,shedEvent=null,northStatic=false;let phase='idle',queue=[],at=0,current=null,elapsed=0,held=false,scene='road',effect='',moved=0,stepStartZ=0,journey=null,photo='',retrying=false;
  const staticCanvas=document.createElement('canvas');staticCanvas.id='endingStatic';staticCanvas.width=320;staticCanvas.height=540;const staticCtx=staticCanvas.getContext?.('2d');const staticPixels=staticCtx?.createImageData?.(320,540);let staticClock=0,staticSeed=881,memoryClock=0;
@@ -44,7 +44,7 @@ export function init(ctx){
  }
  function introduce({preservePose=false}={}){reset();phase='introduction';scene=preservePose?'yard':'junction';lock(true);const thoughts=['…………。','……待てよ。','あの日記……。','ここから出ようとした人たちがいたんだ。','……何か、手掛かりになるかもしれない。','もう一度、思い出してみよう……。'];let i=0;function advance(){if(i>=thoughts.length){open({preservePose});return}dialogue.show(thoughts[i++],{name:'主人公',onAdvance:advance})}advance()}
  function start(id,{test=false,preservePose=false}={}){if(!ROUTES[id]||(id==='06'&&!test&&!progress.unlocked))return false;phase='route';if(id!=='01'&&!preservePose)northStatic=false;queue=[...ROUTES[id]];at=0;if(!preservePose){journey=null;P.yaw=0;P.pitch=0;P.px=0;P.pz=id==='03'?FIELD_BRANCH:0;}fx.style.display='block';next();return true}
- function next(){dialogue.clear();clearUI();held=false;elapsed=0;holdStarted=false;moved=0;stepStartZ=P.pz;retrying=false;shedEvent=null;delete ui.dataset.shedEvent;current=queue[at++];if(!current){open();return}const step=current;ui.dataset.step=step.type;ui.dataset.scene=scene;lock(true);
+ function next(preserveControls=false){dialogue.clear();clearUI();held=false;elapsed=0;holdStarted=false;moved=0;stepStartZ=P.pz;retrying=false;shedEvent=null;delete ui.dataset.shedEvent;current=queue[at++];if(!current){open();return}const step=current;ui.dataset.step=step.type;ui.dataset.scene=scene;preserveControls=preserveControls===true&&['scene','walk'].includes(step.type);if(!preserveControls)lock(true);
   switch(step.type){
    case 'scene':{
     scene=step.name;ui.dataset.scene=scene;photo=step.photo||'';if(photo)fx.dataset.photo=photo;else delete fx.dataset.photo;
@@ -64,7 +64,7 @@ export function init(ctx){
      if(scene==='mio-road'||scene==='field-mio')journey.focus=1.0;
      ui.dataset.journey=journey.kind;
     }else{journey=null;delete ui.dataset.journey;fx.dataset.noise='0';staticCanvas.style.opacity='0'}
-    setEffect(step.effect);if(step.effect==='quake')playCue('rumble');next();break;
+    setEffect(step.effect);if(step.effect==='quake')playCue('rumble');next(preserveControls);break;
    }
    case 'line':if(journey?.kind==='north'&&journey.mode==='follow'&&!journey.enemy&&!journey.handVisible){journey.align=0;journey.focus=1.05;journey.conversationFacing=true;}dialogue.show(step.text,{name:step.name,onAdvance:next});break;
    case 'walk':if(journey){
@@ -72,7 +72,7 @@ export function init(ctx){
     journey.focus=journey.focusEnemy=0;if(journey.handVisible){journey.handVisible=false;setEffect(effect)}
     if(step.chase){P.yaw=0;P.pitch=0;startPursuit(journey,P)}else if(conversation&&journey.kind==='north'&&journey.mode==='follow'){P.yaw=0;P.pitch=0;journey.align=.3;}
    }
-   lock(false);panel('',step.hint,step.shed?[{label:'小屋の扉を調べる',run:()=>startShed()}]:[]);ui.style.pointerEvents=step.shed?'auto':'none';break;
+   if(!preserveControls)lock(false);for(const entry of step.lines||[])dialogue.show(entry.text,{name:entry.name,controlSeconds:WALK_LOG_SECONDS,autoSeconds:step.escape?WALK_LOG_SECONDS:0});panel('',step.hint,step.shed?[{label:'小屋の扉を調べる',run:()=>startShed()}]:[]);ui.style.pointerEvents=step.shed?'auto':'none';break;
    case 'wait':case 'auto':break;
    case 'cue':playCue(step.sound);next();break;
    case 'action':panel('',step.hint,[{label:step.label,run:next}]);break;
@@ -97,11 +97,11 @@ export function init(ctx){
   else {turnToward(0,0,dt);e.time+=dt;if(e.time>=.75){P.yaw=0;P.pitch=0;shedEvent=null;ui.dataset.shedEvent='done';panel('',current.hint,[]);ui.style.pointerEvents='none'}}
  }
  function update(dt){if(phase==='idle'||!P.active){held=false;return;}const step=current;if(!step){if(phase==='introduction')dialogue.update(dt);return;}
-  let walking=false,fast=false,journeyAdvanced=false;
+  let walking=false,fast=false,journeyAdvanced=false,walkInput=false;
   if(step.type==='walk'&&shedEvent){updateShed(dt)}
   else if(step.type==='walk'&&!retrying){
    const f=P.axes[1]+(P.keys.w?1:0)-(P.keys.s?1:0),side=P.axes[0]+(P.keys.d?1:0)-(P.keys.a?1:0);
-   const norm=Math.max(1,Math.hypot(f,side)),forward=(Math.cos(P.yaw)*f-Math.sin(P.yaw)*side)/norm,strafe=(Math.sin(P.yaw)*f+Math.cos(P.yaw)*side)/norm;
+   walkInput=Math.hypot(f,side)>.15||!!P.look;const norm=Math.max(1,Math.hypot(f,side)),forward=(Math.cos(P.yaw)*f-Math.sin(P.yaw)*side)/norm,strafe=(Math.sin(P.yaw)*f+Math.cos(P.yaw)*side)/norm;
    fast=!!(step.chase||P.run||P.keys.shift);const speed=RETURN_SPEED*(fast?RETURN_RUN_MULTIPLIER:1);
    // Count real progress along each path in walking-equivalent seconds, not elapsed input time.
    // Give the final segment enough room to finish even when it begins away from the origin.
@@ -110,7 +110,7 @@ export function init(ctx){
    if(Math.hypot(f,side)>.15){P.pz=Math.max(-2,P.pz+dz);const center=journey?pathCenter(journey.kind,P.pz):0;P.px=Math.max(center-width,Math.min(center+width,P.px+strafe*dt*speed));if(journey)moved=Math.max(0,P.pz-stepStartZ)/RETURN_SPEED;else moved+=Math.max(0,P.pz-beforeZ)/RETURN_SPEED}
    walking=Math.hypot(P.px-beforeX,P.pz-beforeZ)>1e-6;
    if(step.shed&&!shedKnocked&&(P.pz>=LOOP_SHED.z-2.5||moved>=step.seconds-1e-8)){startShed();walking=false}
-   else if(moved>=step.seconds-1e-8){if(journey&&walking){advanceJourney(journey,P,dt,true);journeyAdvanced=true}next();walking=false}
+   else if(moved>=step.seconds-1e-8&&!dialogue.pending){if(journey&&walking){advanceJourney(journey,P,dt,true);journeyAdvanced=true}next(true);walking=false}
   }else if(step.type==='auto'){P.pz+=dt*step.speed;elapsed+=dt;walking=true;if(elapsed>=step.seconds)next()}else if(step.type==='wait'){const remaining=step.seconds-elapsed;elapsed+=dt;if(elapsed>=step.seconds){if(journey){advanceJourney(journey,P,Math.min(dt,remaining),false);journeyAdvanced=true}next()}}
   else if(step.type==='hold'){
    const duration=Math.max(step.seconds,step.lines.length*HOLD_LOG_SECONDS);
@@ -133,7 +133,7 @@ export function init(ctx){
    retrying=true;lock(true);setEffect('black');panel('追いつかれた。','', [{label:'もう一度逃げる',run:()=>{retrying=false;restartPursuit(journey,P,stepStartZ);moved=0;lock(false);setEffect('');panel('',step.hint,[]);ui.style.pointerEvents='none'}}]);walking=false;
   }
   updateStatic(dt);
-  if(step.type!=='hold')dialogue.update(dt);
+  if(current===step&&step.type!=='hold'&&!retrying)dialogue.update(dt,step.type==='walk'&&(walkInput||step.chase||moved>=step.seconds-1e-8));
   audio.ksTick({live:!['black','closed','eyes','silent','quake','submerged'].includes(effect)&&scene!=='black'&&!scene.startsWith('room'),moving:walking,fast:walking&&fast,chasing:!!(journey?.enemy&&['running','rescue'].includes(journey.enemy.phase)&&!retrying),inside:scene.startsWith('house'),modal:!walking,holding:false},dt);
  }
  return Object.freeze({open,introduce,start,reset,update,get active(){return phase!=='idle'},get phase(){return phase},get scene(){return scene},get journey(){return journey},get effect(){return effect},get step(){return current?.type||''},get count(){return progress.count},get unlocked(){return progress.unlocked}});
