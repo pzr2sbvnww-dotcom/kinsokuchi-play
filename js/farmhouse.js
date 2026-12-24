@@ -5,8 +5,10 @@ export function revealAt(distance){const t=Math.max(0,Math.min(1,(37-distance)/2
 export function init(ctx){
  const {gl,program,quad,tri}=ctx.renderer;
  const box=ctx.terrain.box,mid=(FRONT+BACK)/2;
- const wood=[.125,.125,.12],beam=[.065,.068,.07],plaster=[.225,.235,.23],stone=[.19,.205,.205],tile=[.075,.095,.11];
- const door=[.105,.095,.082],doorGrain=[.12,.108,.092];
+ const wood=[.115,.073,.045],beam=[.066,.043,.030],plaster=[.225,.235,.23],stone=[.19,.205,.205],tile=[.075,.095,.11];
+ const door=[.089,.055,.036],doorGrain=[.132,.087,.053];
+ const timberPalette=[[.079,.050,.032],[.115,.075,.046],[.143,.095,.058],[.092,.068,.048],[.123,.079,.046],[.070,.047,.035]];
+ const boardColor=n=>timberPalette[((Math.floor(n*997)%6)+6)%6];
  const B=(x,y,z,w,h,d,c,k=9)=>box(x,y,z,w,h,d,c,k);
  ctx.renderer.arr=[];
  // Raised stone foundation, cracked approach and wooden veranda.
@@ -38,11 +40,11 @@ export function init(ctx){
  // Sugi boards, weathered heavy posts and exposed lintels.
  for(let x=-4.35;x<=4.36;x+=.29){
   if(Math.abs(x)<.98)continue;
-  const h=1.12,Bv=.025*Math.sin(x*18);
-  B(x,.35,FRONT-.045,.275,h,.095,[wood[0]+Bv,wood[1]+Bv,wood[2]+Bv],9);
+  const h=1.12;
+  B(x,.35,FRONT-.045,.275,h,.095,boardColor(x),9);
  }
  for(const side of [-1,1]){
-  for(let z=FRONT+.14;z<BACK;z+=.31)B(side*4.48,.35,z,.11,1.15,.29,wood,9);
+  for(let z=FRONT+.14;z<BACK;z+=.31)B(side*4.48,.35,z,.11,1.15,.29,boardColor(z+side*.13),9);
   for(let z=FRONT;z<=BACK+.01;z+=1.4)B(side*4.51,.28,z,.16,2.85,.18,beam);
  }
  for(const x of [-4.39,-3.2,-1.1,1.1,3.2,4.39])B(x,.27,FRONT-.12,.17,2.89,.21,beam);
@@ -50,7 +52,7 @@ export function init(ctx){
  // Twin sliding doors: solid dark timber below and unglazed vertical lattice above.
  B(0,.28,FRONT-.19,2.13,2.47,.18,door,9);
  for(const x of [-.525,.525]){
-  B(x,.32,FRONT-.305,1.015,1.20,.05,doorGrain,9);
+  for(let j=0;j<5;j++)B(x-.406+j*.203,.32,FRONT-.305,.195,1.20,.05,boardColor(x+j*.029),9);
   // Dark recessed backing, not glass; slim timber slats on each sliding leaf.
   B(x,1.55,FRONT-.31,.96,.86,.035,[.025,.029,.03],9);
   for(let i=0;i<7;i++)B(x-.405+i*.135,1.55,FRONT-.405,.038,.86,.065,wood,9);

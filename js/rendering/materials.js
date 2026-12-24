@@ -20,6 +20,9 @@ export const MATERIALS=Object.freeze({
   steel:{kind:21,roughness:.44,metallic:.65,ao:.9,height:.02},
   shedGalvanized:{kind:26,roughness:.55,metallic:.65,ao:.86,height:.022},
   shedTimber:{kind:27,roughness:.84,metallic:0,ao:.80,height:.012},
+  poleConcrete:{kind:48,roughness:.83,metallic:0,ao:.84,height:.055},
+  poleSteel:{kind:49,roughness:.53,metallic:.54,ao:.86,height:.020},
+  polePorcelain:{kind:50,roughness:.38,metallic:0,ao:.92,height:.008},
   shedTrim:{kind:28,roughness:.60,metallic:.68,ao:.82,height:.006},
 });
 const branches=Object.values(MATERIALS).map(m=>`if(abs(k-${m.kind.toFixed(1)})<.45) s=vec4(${[m.roughness,m.metallic,m.ao,m.height??0].map(x=>x.toFixed(3)).join(',')});`).join('\n');
@@ -27,12 +30,13 @@ export const roadNightGLSL=`
 // Road-only light profile. The view cone and distance are independent:
  // the hotspot stays visible nearby, but beyond the beam the world vanishes.
 float ksRoadBeam(float facing,float dist){
+ dist=ksReachDistance(dist);
  float center=smoothstep(.865,.987,facing);
  float reach=1.-smoothstep(11.,28.,dist);
  return center*reach/(1.+dist*dist*.033);
 }
 float ksRoadFog(float dist,float y){
- return 1.-exp(-max(0.,dist-7.)*(.096+.032*exp(-max(0.,y)*.43)));
+ return 1.-exp(-max(0.,dist/max(1.,sqrt(ksReach))-7.)*(.096+.032*exp(-max(0.,y)*.43)));
 }
 vec3 ksRoadHorizon(float red){
  return mix(vec3(.009,.013,.020),vec3(.018,.008,.012),red);
