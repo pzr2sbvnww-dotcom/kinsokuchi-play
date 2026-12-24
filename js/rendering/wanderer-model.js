@@ -1,3 +1,4 @@
+import {getTuning,tuningGLSL,TUNING_UNIFORMS,bindTuning} from "./stage-tuning.js";
 // Phase-2 rig: lofted anatomical surfaces, per-ring skin weights,
 // projected color from the game's existing front/rear art. No external models.
 // The game still owns position, heading, phase, attacks, and event progression.
@@ -146,7 +147,7 @@ function legIK(y,z){
  const knee=Math.acos(clamp((d*d-upper*upper-lower*lower)/(2*upper*lower),-1,1));
  return {thigh,knee};
 }
-function pose(mode,phase){
+function pose(mode,phase,swayAmount=1){
  const moving=mode!==1,run=mode===2,gait=run?runGait(phase):null,t=run?gait.cycle*TAU:phase*1.28;
  const angles=B.map(()=>[0,0]);
  const bob=run?gait.hipY-.86:moving?.016*(1-Math.cos(t*2)):0;
@@ -154,9 +155,9 @@ function pose(mode,phase){
  // Big torso lurch, not an arm-pumping sprint: pelvis follows the rhythm,
  // chest leans and rolls, neck stabilises the enlarged head.
  angles[hip]=[run?.035*Math.sin(2*t):0,run?.036*Math.sin(t):0];
- angles[spine]=[run?.29+.09*Math.cos(t*2):.075,run?.115*Math.sin(t+.22):moving?.045*Math.sin(t):.02];
- angles[neck]=[run?-.16-.05*Math.cos(t*2):-.02,run?-.048*Math.sin(t+.22):0];
- angles[head]=[run?.018*Math.sin(t*2):.035,run?-.025*Math.sin(t):moving?.035*Math.sin(t*.5):.02];
+ angles[spine]=[run?.29+.09*Math.cos(t*2):.075,run?.115*Math.sin(t+.22)*swayAmount:moving?.045*Math.sin(t):.02];
+ angles[neck]=[run?-.16-.05*Math.cos(t*2):-.02,run?-.048*Math.sin(t+.02)*swayAmount:0];
+ angles[head]=[run?.018*Math.sin(t*2):.035,run?-.025*Math.sin(t-.3)*swayAmount:moving?.035*Math.sin(t*.5):.02];
  for(let j=0;j<limbs.length;j++){
   const {s,arm,elbow,hand,thigh,shin,foot}=limbs[j],u=t+(s>0?Math.PI:0),swing=moving?Math.sin(u):0;
   if(run){
@@ -185,8 +186,8 @@ export function sampleWandererPose(mode,phase){
  const m=pose(mode,phase);
  return {hip:m[hip].p,head:m[head].p,shoulders:limbs.map(l=>m[l.arm].p),hands:limbs.map(l=>m[l.hand].p),knees:limbs.map(l=>m[l.shin].p),ankles:limbs.map(l=>m[l.foot].p)};
 }
-function skinned(mode,phase){
- const m=pose(mode,phase),out=verts.map(v=>{
+function skinned(mode,phase,swayAmount){
+ const m=pose(mode,phase,swayAmount),out=verts.map(v=>{
   const a=m[v.b0],b=m[v.b1],pa=add(a.p,mv(a.r,sub(v.p,B[v.b0].p))),pb=add(b.p,mv(b.r,sub(v.p,B[v.b1].p)));
   const na=mv(a.r,v.n),nb=mv(b.r,v.n);return {p:pa.map((x,i)=>x*(1-v.w)+pb[i]*v.w),n:norm(na.map((x,i)=>x*(1-v.w)+nb[i]*v.w)),v};
  });
@@ -205,6 +206,7 @@ void main(){float c=cos(heading),s=sin(heading);vec3 w=origin+vec3(p.x*c+p.z*s,p
 `));gl.attachShader(p,shader(gl.FRAGMENT_SHADER,`
 precision highp float;
 varying vec3 N,W;varying vec4 UV;varying vec2 S;uniform sampler2D front,rear;uniform vec3 eye,forward;uniform float lamp,red;
+${tuningGLSL}
 void main(){
  vec4 a=texture2D(front,UV.xy),b=texture2D(rear,UV.zw);
  float mat=S.y;vec3 fallback=mat<.5?vec3(.26,.22,.19):mat<1.5?vec3(.39,.33,.27):mat<2.5?vec3(.15,.135,.12):mat<3.5?vec3(.24,.25,.23):vec3(.17,.16,.14);
@@ -213,7 +215,7 @@ void main(){
  if(mat>1.5&&mat<2.5&&S.x>.28)color=mix(color,vec3(.16,.145,.13),.7);
  if(mat>.5&&mat<1.5&&S.x<-.2)color=mix(color,vec3(.25,.22,.18),.55);
  vec3 d=W-eye,v=-normalize(d),n=normalize(N);if(dot(n,v)<0.)n=-n;
- float dist=length(d),cone=smoothstep(.80,.965,dot(normalize(d),forward)),fall=lamp*cone/(1.+dist*dist*.041);
+ float dist=length(d),cone=smoothstep(.80,.965,dot(normalize(d),forward)),fall=lamp*ksBrightness*cone/(1.+ksReachDistance(dist)*ksReachDistance(dist)*.041);
  float nl=max(0.,dot(n,v)),moon=max(0.,dot(n,normalize(vec3(-.45,.82,.25))));
  // Material-dependent micro-surface from local UVs (no sliding world noise).
  float skin=step(.5,mat)*(1.-step(1.5,mat)),hair=step(1.5,mat)*(1.-step(2.5,mat)),denim=step(2.5,mat)*(1.-step(3.5,mat)),shoe=step(3.5,mat);
@@ -241,16 +243,16 @@ void main(){
 }
 `));gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));
   buf=gl.createBuffer();for(const n of ['p','n','uv','style'])attrs[n]=gl.getAttribLocation(p,n);
-  for(const n of ['eye','origin','yaw','pitch','aspect','heading','forward','lamp','red','front','rear'])u[n]=gl.getUniformLocation(p,n);
+  for(const n of ['eye','origin','yaw','pitch','aspect','heading','forward','lamp','red','front','rear',...TUNING_UNIFORMS])u[n]=gl.getUniformLocation(p,n);
  }catch(e){console.warn('3D wanderer unavailable; retaining original art',e);return null;}
  const data=new Float32Array(indices.length*12);
  let lastKey='';
  function prepare(mode,phase){
   // Cache skinning while stationary; only bone transforms change in motion.
-  const key=mode+':'+(mode===1?'idle':phase.toFixed(3));
+  const sway=mode===2?getTuning().sway:1;const key=mode+':'+(mode===1?'idle':phase.toFixed(3))+':'+sway;
   gl.bindBuffer(gl.ARRAY_BUFFER,buf);
   if(key!==lastKey){
-   const out=skinned(mode,phase);
+   const out=skinned(mode,phase,sway);
    // Correct sole penetration only; airborne running poses retain vertical lift.
    let min=0;for(const q of out)if(q.v.material===4)min=Math.min(min,q.p[1]-.018);
    let i=0;for(const idx of indices){const q=out[idx];data.set([q.p[0],q.p[1]-min,q.p[2],...q.n,...q.v.uv,q.v.side,q.v.material],i);i+=12;}
@@ -265,7 +267,7 @@ void main(){
   gl.uniform3f(u.eye,...eye);gl.uniform3f(u.origin,x,0,z);gl.uniform1f(u.heading,heading);
   gl.uniform1f(u.yaw,player.yaw);gl.uniform1f(u.pitch,player.pitch);gl.uniform1f(u.aspect,renderer.c.width/renderer.c.height);
   gl.uniform3f(u.forward,Math.sin(player.yaw)*Math.cos(player.pitch),Math.sin(player.pitch),Math.cos(player.yaw)*Math.cos(player.pitch));
-  gl.uniform1f(u.lamp,player.lamp?1:0);gl.uniform1f(u.red,red);
+  bindTuning(gl,u);gl.uniform1f(u.lamp,player.lamp?1:0);gl.uniform1f(u.red,red);
   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,front);gl.uniform1i(u.front,0);
   gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,rear);gl.uniform1i(u.rear,1);gl.activeTexture(gl.TEXTURE0);
   gl.drawArrays(gl.TRIANGLES,0,indices.length);

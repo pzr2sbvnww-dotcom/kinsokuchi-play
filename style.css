@@ -178,3 +178,14 @@ body:has(#endingUI[data-journey="north"][data-mio="rescue"]) :is(#lamp,#run,#joy
 body:has(#endingUI:is([data-shed-event="approach"],[data-shed-event="knock"],[data-shed-event="turn"])) :is(#lamp,#run,#joy){visibility:hidden;pointer-events:none}
 #endingUI[data-shed-event="knock"]{width:min(88vw,390px);bottom:max(12px,env(safe-area-inset-bottom));padding:8px 12px}
 #endingUI[data-journey="north"][data-mio="rescue"]:is([data-step="hold"],[data-step="action"]){bottom:max(8px,env(safe-area-inset-bottom));padding:6px 9px;gap:2px}
+
+/* Developer-only live stage settings. Native inputs preserve mobile drag behavior. */
+#devTuning{position:fixed;left:8px;top:max(76px,calc(env(safe-area-inset-top) + 72px));z-index:120;max-width:calc(100vw - 16px);font:13px/1.4 system-ui,sans-serif;color:#e2e6e5;text-shadow:none;pointer-events:auto}
+#devTuning button,#devTuning select{padding:8px 10px;background:#142022;color:#e2e6e5;border:1px solid #6f8583;border-radius:7px;font:inherit;max-width:100%}
+#devTuningPanel{width:min(340px,calc(100vw - 16px));box-sizing:border-box;max-height:min(66vh,510px);overflow:auto;overscroll-behavior:contain;touch-action:pan-y;background:#0c1518ed;border:1px solid #596967;border-radius:10px;padding:12px;margin-top:6px;box-shadow:0 4px 20px #0009}
+#devTuningPanel[hidden]{display:none}#devTuningPanel select{width:100%;margin:7px 0}
+.ks-tuning-heading{font-size:15px;font-weight:650;margin-bottom:4px}#devTuningCurrent{color:#a8bfba;font-size:12px}
+.ks-tuning-row{display:grid;grid-template-columns:1fr auto;gap:2px 8px;margin:7px 0}
+.ks-tuning-row input{grid-column:1/-1;width:100%;height:26px;margin:0;accent-color:#98bcaf;touch-action:pan-x}
+.ks-tuning-row output{font-variant-numeric:tabular-nums;color:#c3d4cc}#devTuningPanel button{width:100%;margin:4px 0}#devTuningPanel small{display:block;margin-top:7px;color:#a8b5b2}
+#devTuningPanel textarea{width:100%;min-height:85px;box-sizing:border-box;color:#d7e3df;background:#162020}

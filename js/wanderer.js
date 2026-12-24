@@ -1,6 +1,6 @@
 // Feature owns its private state. Only the API below is shared.
 import {createWandererModel} from "./rendering/wanderer-model.js";
-import {createBlenderWanderer} from "./rendering/wanderer-skin.js?v=20261224-v4";
+import {createBlenderWanderer} from "./rendering/wanderer-skin.js?v=20261224-v6";
 export const dependencies = ["audio-system","dom","player-state","renderer","shed-event","shed-geometry","story"];
 // The observer sees the back when the actor travels away, not a front-facing
 // billboard sliding backwards. A stationary actor keeps its last movement direction.

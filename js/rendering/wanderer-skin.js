@@ -1,6 +1,7 @@
 // Blender master, indexed vertex buffers and CPU skinning for WebGL 1.
 // Nothing in this module owns actor movement, AI, collisions, or game events.
 import {surfaceTexture} from "./surface-texture.js";
+import {getTuning,tuningGLSL,TUNING_UNIFORMS,bindTuning} from "./stage-tuning.js";
 import {roadNightGLSL} from "./materials.js";
 export function parseWanderer(buffer){
  const h=new Uint32Array(buffer,0,8),[magic,n,ni,nb,nf,idle,walk,run]=h;
@@ -17,11 +18,17 @@ export function skinPhase(mode,phase){
  if(mode===1)return 0.12;
  const t=phase*(mode===2?.173:.189);return t-Math.floor(t);
 }
-export function skinWanderer(mesh,mode,phase,out=new Float32Array(mesh.n*6),matrices=new Float32Array(mesh.nb*12)){
+export function skinWanderer(mesh,mode,phase,out=new Float32Array(mesh.n*6),matrices=new Float32Array(mesh.nb*12),sway=1){
  const {n,nb,pos,norm,joints,weights,frames,idle,walk,run}=mesh;
  const offset=mode===2?idle+walk:mode===1?0:idle,len=mode===2?run:mode===1?idle:walk;
  const f=skinPhase(mode,phase)*(len-1),a=Math.floor(f),t=f-a,start=(offset+a)*nb*12,next=(offset+Math.min(len-1,a+1))*nb*12;
- for(let i=0;i<matrices.length;i++)matrices[i]=frames[start+i]*(1-t)+frames[next+i]*t;
+ for(let i=0;i<matrices.length;i++){
+  const pose=frames[start+i]*(1-t)+frames[next+i]*t;
+  if(mode===2&&mesh.neutral&&sway!==1){
+   const neutral=mesh.neutral[a*nb*12+i]*(1-t)+mesh.neutral[Math.min(len-1,a+1)*nb*12+i]*t;
+   matrices[i]=neutral+(pose-neutral)*sway;
+  }else matrices[i]=pose;
+ }
  for(let v=0,pi=0,wi=0,oi=0;v<n;v++,pi+=3,wi+=4,oi+=6){
   const x=pos[pi],y=pos[pi+1],z=pos[pi+2],nx=norm[pi],ny=norm[pi+1],nz=norm[pi+2];
   let px=0,py=0,pz=0,dx=0,dy=0,dz=0;
@@ -72,6 +79,7 @@ void main(){float c=cos(heading),s=sin(heading);vec3 w=origin+vec3(p.x*c+p.z*s,p
  gl.attachShader(p,shader(gl.FRAGMENT_SHADER,`
 precision highp float;
 varying vec3 N,W,R,RN,F;varying vec4 C;uniform vec3 eye,forward;uniform float lamp,red,blenderSkin,ksSkinReady,ksHairReady;uniform sampler2D ksSkinTex,ksHairTex;
+${tuningGLSL}
 ${roadNightGLSL}
 void main(){
  vec3 d=W-eye,n=normalize(N),v=-normalize(d);float dist=length(d);
@@ -103,7 +111,7 @@ void main(){
  float rough=mix(.88,clamp(dermis.b+.07*mottle+.06*face*cheeks-oil*.17,.37,.83),skin);rough=mix(rough,clamp(fibreTex.r,.29,.59),hair);rough=mix(rough,.24,ey);rough=mix(rough,.54,step(7.5,mat));rough=mix(rough,.79,scalp);
  vec3 tangent=normalize(cross(abs(n.y)>.95?vec3(1.,0.,0.):vec3(0.,1.,0.),n));
  vec3 bitangent=cross(n,tangent);n=normalize(n+tangent*details*(cloth*(grain*.09+warp*.07)+skin*(dermis.r-.5)*.65)+bitangent*details*(cloth*warp*.10+skin*(dermis.g-.5)*.65));
- float fall=lamp*ksRoadBeam(dot(normalize(d),forward),dist),nl=max(0.,dot(n,v)),moon=max(0.,dot(n,normalize(vec3(-.45,.82,.25))));
+ float fall=lamp*ksBrightness*ksRoadBeam(dot(normalize(d),forward),dist),nl=max(0.,dot(n,v)),moon=max(0.,dot(n,normalize(vec3(-.45,.82,.25))));
  float a2=pow(rough,4.),den=nl*nl*(a2-1.)+1.,spec=min(.12,.04*a2/(3.14159*max(.0005,den*den))*nl*.17);
  vec3 amb=mix(vec3(.15,.21,.30),vec3(.22,.10,.10),red)*.037;
  vec3 lit=base*(amb*(.35+moon*.65)+vec3(2.65,2.38,1.98)*fall*(.065+.935*nl))+spec*fall;
@@ -146,11 +154,14 @@ void main(){
 }
 `));gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));
  for(const n of ['p','n','rest','restNormal','colorStyle','fibreDir'])attrs[n]=gl.getAttribLocation(p,n);
- for(const n of ['eye','origin','yaw','pitch','aspect','heading','forward','lamp','red','blenderSkin','ksSkinReady','ksSkinTex','ksHairReady','ksHairTex','hairPose'])u[n]=gl.getUniformLocation(p,n);
+ for(const n of ['eye','origin','yaw','pitch','aspect','heading','forward','lamp','red','blenderSkin','ksSkinReady','ksSkinTex','ksHairReady','ksHairTex','hairPose',...TUNING_UNIFORMS])u[n]=gl.getUniformLocation(p,n);
  skinMap=surfaceTexture(gl,new URL('./assets/skin-detail.png',import.meta.url).href,[128,128,150,128],{repeat:true});
  hairMap=surfaceTexture(gl,new URL('./assets/hair-film.png',import.meta.url).href,[110,138,128,255],{repeat:true});
- fetch(new URL('./assets/wanderer-v5.ksw',import.meta.url)).then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.arrayBuffer()}).then(buffer=>{
-  mesh=parseWanderer(buffer);out=new Float32Array(mesh.n*6);matrices=new Float32Array(mesh.nb*12);
+ const readAsset=path=>fetch(new URL(path,import.meta.url)).then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.arrayBuffer()});
+ Promise.all([readAsset('./assets/wanderer-v6.ksw'),readAsset('./assets/wanderer-v6-neutral.bin').catch(e=>{console.warn('Neutral sway unavailable',e);return null})]).then(([buffer,neutral])=>{
+  mesh=parseWanderer(buffer);
+  if(neutral?.byteLength===mesh.run*mesh.nb*12*4){const a=new Float32Array(neutral);if(a.every(Number.isFinite))mesh.neutral=a}
+  out=new Float32Array(mesh.n*6);matrices=new Float32Array(mesh.nb*12);
   buf=gl.createBuffer();staticBuf=gl.createBuffer();indexBuf=gl.createBuffer();
   // Rest-space coordinates + color and material kind; only posed p/n update.
   const hairData=packHairDirections(mesh);headBone=hairData.head;
@@ -164,8 +175,8 @@ void main(){
  function prepare(mode,phase){
   // Bounded CPU skinning; cached between shadow and main draw.
   const step=mode===1?0:Math.floor(skinPhase(mode,phase)*(renderer.quality.level===0?24:48));
-  const k=mode+':'+step;gl.bindBuffer(gl.ARRAY_BUFFER,buf);
-  if(lastKey!==k){skinWanderer(mesh,mode,phase,out,matrices);gl.bufferData(gl.ARRAY_BUFFER,out,gl.DYNAMIC_DRAW);lastKey=k}
+  const sway=mode===2?getTuning().sway:1;const k=mode+':'+step+':'+sway;gl.bindBuffer(gl.ARRAY_BUFFER,buf);
+  if(lastKey!==k){skinWanderer(mesh,mode,phase,out,matrices,sway);gl.bufferData(gl.ARRAY_BUFFER,out,gl.DYNAMIC_DRAW);lastKey=k}
   return {buf,count:mesh.ni,stride:24,indexBuf};
  }
  function draw({x,z,heading,mode,phase,player,eye,red}){
@@ -180,7 +191,7 @@ void main(){
   gl.uniform3f(u.eye,...eye);gl.uniform3f(u.origin,x,0,z);gl.uniform1f(u.heading,heading);
   gl.uniform1f(u.yaw,player.yaw);gl.uniform1f(u.pitch,player.pitch);gl.uniform1f(u.aspect,renderer.c.width/renderer.c.height);
   gl.uniform3f(u.forward,Math.sin(player.yaw)*Math.cos(player.pitch),Math.sin(player.pitch),Math.cos(player.yaw)*Math.cos(player.pitch));
-  gl.uniform1f(u.lamp,player.lamp?1:0);gl.uniform1f(u.red,red);gl.uniform1f(u.blenderSkin,1);skinMap.bind(0);gl.uniform1i(u.ksSkinTex,0);gl.uniform1f(u.ksSkinReady,skinMap.ready?1:0);
+  bindTuning(gl,u);gl.uniform1f(u.lamp,player.lamp?1:0);gl.uniform1f(u.red,red);gl.uniform1f(u.blenderSkin,1);skinMap.bind(0);gl.uniform1i(u.ksSkinTex,0);gl.uniform1f(u.ksSkinReady,skinMap.ready?1:0);
   hairMap.bind(1);gl.uniform1i(u.ksHairTex,1);gl.uniform1f(u.ksHairReady,hairMap.ready?1:0);
   // KSW row-major 3x4 -> GLSL column-major 3x3. Hair is rigid to head;
   // transform exact fibre directions using the same interpolated pose.

@@ -1,3 +1,5 @@
+import {tuningGLSL,TUNING_UNIFORMS,bindTuning} from "./rendering/stage-tuning.js";
+import {woodPoleGLSL} from "./rendering/wood-pole.js";
 // Feature owns its private state. Only the API below is shared.
 import {surfaceTexture} from "./rendering/surface-texture.js";
 import {shedGLSL} from "./rendering/shed-light.js";
@@ -8,18 +10,20 @@ import {createShadow,shadowGLSL} from "./rendering/shadow.js?v=20261224-v3";
 export const dependencies = ["dom"];
 export function init(ctx){
 const c=ctx.dom.$('c'),gl=c.getContext('webgl',{alpha:false,antialias:true});if(!gl){ctx.dom.$('status').textContent='WebGLが利用できません。Safariで開いてください。';throw Error('WebGL unavailable')}
-const vs=`attribute vec3 p;attribute vec3 n;attribute vec3 col;attribute vec2 uv;attribute float kind;uniform vec3 eye;uniform float yaw,pitch,aspect,ksFarm,ksTime,ksQuality;varying vec3 wp,N,C;varying vec2 T;varying float K;void main(){wp=p;N=n;C=col;T=uv;K=kind;if(ksFarm>.5&&abs(kind-1.)<.45&&p.y<1.5&&abs(p.x)<17.){float height=max(0.,p.y+.2);float wind=sin(p.z*.82+p.x*.65+ksTime*1.9)+.4*sin(p.z*2.4-ksTime*2.7);wp.x+=wind*height*height*.06;wp.z+=wind*height*height*.023;}vec3 d=wp-eye;float cs=cos(yaw),sn=sin(yaw),cp=cos(pitch),sp=sin(pitch);vec3 v=vec3(d.x*cs-d.z*sn,d.y,d.x*sn+d.z*cs);v=vec3(v.x,v.y*cp-v.z*sp,v.z*cp+v.y*sp);gl_Position=vec4(v.x*1.28/aspect,v.y*1.28,1.0002*v.z-.12,v.z);}`;
+const vs=`attribute vec3 p;attribute vec3 n;attribute vec3 col;attribute vec2 uv;attribute float kind;uniform vec3 eye;uniform float yaw,pitch,aspect,ksFarm,ksTime,ksQuality,ksRelief;varying vec3 wp,N,C;varying vec2 T;varying float K;void main(){wp=p;N=n;C=col;T=uv;K=kind;if(ksFarm>.5&&kind<.5){wp.y=p.y*ksRelief;N=normalize(vec3(n.x*ksRelief,n.y,n.z*ksRelief));}if(ksFarm>.5&&abs(kind-1.)<.45&&p.y<1.5&&abs(p.x)<17.){float height=max(0.,p.y+.2);float wind=sin(p.z*.82+p.x*.65+ksTime*1.9)+.4*sin(p.z*2.4-ksTime*2.7);wp.x+=wind*height*height*.06;wp.z+=wind*height*height*.023;}vec3 d=wp-eye;float cs=cos(yaw),sn=sin(yaw),cp=cos(pitch),sp=sin(pitch);vec3 v=vec3(d.x*cs-d.z*sn,d.y,d.x*sn+d.z*cs);v=vec3(v.x,v.y*cp-v.z*sp,v.z*cp+v.y*sp);gl_Position=vec4(v.x*1.28/aspect,v.y*1.28,1.0002*v.z-.12,v.z);}`;
 const fs=`precision highp float;varying vec3 wp,N,C;varying vec2 T;varying float K;uniform vec3 eye,forward;uniform float lamp,red,houseReveal,skyAnger,ksFarm,ksQuality,ksTime,ksShedVisible;uniform sampler2D endingMaterials,endingProps,endingEye,endingRift;uniform float endingMaterialsReady,endingPropsReady,endingEyeReady,endingRiftReady,endingTime,endingDay,endingRoom;float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
 ${shadowGLSL}
+${tuningGLSL}
 ${materialGLSL}
+${woodPoleGLSL}
 ${wetRoadGLSL}
 ${shedGLSL}
 void main(){
  // The impossible shed is spawned after the chase. Mask only plants inside
  // its footprint while it exists; the original terrain is otherwise intact.
  if(ksShedVisible>.5&&abs(K-1.)<.45&&wp.x>1.66&&wp.x<5.24&&wp.z>-24.24&&wp.z<-19.76)discard;
- vec3 d=wp-eye;float dist=length(d);vec3 color=C;vec3 normal=normalize(N);if(K<.5&&ksFarm<.5){vec2 q=wp.xz;float broad=noise(q*1.6)*.45+noise(q*7.)*.3+noise(q*30.)*.25;float edge=1.4+.075*sin(q.y*.8)+.045*sin(q.y*3.2);float road=1.-smoothstep(edge-.13,edge+.27,abs(q.x));vec2 st=q*26.;vec2 cell=floor(st),r=fract(st)-vec2(.25+.5*hash(cell),.25+.5*hash(cell+19.));float stone=(1.-smoothstep(.14,.40,length(r*vec2(1.,1.5))))*step(.37,hash(cell+7.));float grain=noise(q*95.);vec3 dirt=vec3(.25,.225,.18)*(.58+broad*.9+grain*.19);dirt=mix(dirt,vec3(.43,.43,.39)*(.48+hash(cell+8.)*.65),stone*.76);vec3 mud=vec3(.105,.16,.105)*(.6+broad*.8);color=mix(mud,dirt,road);float puddle=smoothstep(.78,.86,noise(q*vec2(2.4,.85)))*road;color=mix(color,vec3(.14,.20,.23),puddle*.65);float crack=1.-smoothstep(.008,.027,abs(noise(q*vec2(2.1,5.2))-.48));float rut=exp(-pow((abs(q.x)-.68)/.23,2.));float damp=smoothstep(.40,.74,noise(q*vec2(3.1,.71)))*rut;
- color=mix(color,color*vec3(.61,.65,.68),damp*.62);color*=1.-crack*.29*road*(1.-smoothstep(6.,15.,dist));}else if(K>.5&&K<1.5){float vein=sin(T.x*22.)*.045;color*=.72+T.y*.46+vein;}if(K>3.5&&K<4.5){float grit=noise(vec2(wp.x*46.+wp.z*41.,wp.y*58.));float stain=noise(vec2(wp.x*19.+wp.z*17.,wp.y*.52));float damp=1.-.38*exp(-wp.y*.8);color*=damp*(.70+.36*stain+.24*grit);color*=.75+.25*abs(dot(normal,normalize(vec3(-.7,.2,.7))));}if(K>6.5&&K<7.5){float ribs=.55+.45*sin((wp.x+wp.z)*95.);float rust=noise(wp.xz*7.+wp.y*3.)*.6+noise(vec2(wp.y*45.,(wp.x+wp.z)*32.))*.4;color=mix(vec3(.18,.19,.18),vec3(.34,.12,.055),smoothstep(.25,.7,rust))*(.65+.35*ribs);}if(K>5.5&&K<6.5){vec2 q=vec2(wp.z,wp.x*2.+wp.y);float soil=noise(q*9.)*.55+noise(q*48.)*.45;float moss=smoothstep(.58,.76,noise(q*5.));float grit=step(.82,noise(q*90.));color=mix(vec3(.13,.105,.075),vec3(.29,.25,.19),soil);color=mix(color,vec3(.13,.19,.085),moss*.65);color+=grit*.085;}if(K>4.5&&K<5.5){float ripple=noise(wp.xz*vec2(5.,14.));float sheen=pow(1.-abs(normalize(d).y),3.);color=mix(vec3(.105,.105,.075),vec3(.19,.23,.25),sheen*.42+ripple*.20);}if(K>8.5&&K<9.5){vec2 q=vec2(wp.x+wp.z*.2,wp.y);float grain=noise(q*vec2(105.,4.));float streak=noise(q*vec2(24.,.9));float worn=noise(q*7.);color*=.64+.38*grain+.28*streak+.18*worn;float cracks=smoothstep(.83,.95,noise(q*vec2(70.,2.)));color*=1.-.26*cracks;}if(K>9.5&&K<10.5){float rough=noise(wp.xz*42.);float grime=noise(wp.xz*3.7);color*=.62+.26*rough+.30*grime;float moss=smoothstep(.66,.9,noise(wp.xz*6.));color=mix(color,vec3(.12,.16,.115),moss*.30);}if(K>10.5&&K<11.5){float plaster=noise(wp.xz*12.+wp.y*vec2(15.,7.));float stain=noise(wp.xz*1.8+wp.y*vec2(2.,.33));color*=.65+.22*plaster+.28*stain;}if(K>11.5&&K<12.5){color*=.68+.25*noise(wp.xz*19.+wp.y*10.)+.24*noise(wp.xz*3.);}if(K>13.5&&K<14.5){
+ vec3 d=wp-eye;float dist=length(d);vec3 color=C;vec3 normal=normalize(N);float torch=lamp*ksBrightness;if(K<.5&&ksFarm<.5){vec2 q=wp.xz;float broad=noise(q*1.6)*.45+noise(q*7.)*.3+noise(q*30.)*.25;float edge=1.4+.075*sin(q.y*.8)+.045*sin(q.y*3.2);float road=1.-smoothstep(edge-.13,edge+.27,abs(q.x));vec2 st=q*26.;vec2 cell=floor(st),r=fract(st)-vec2(.25+.5*hash(cell),.25+.5*hash(cell+19.));float stone=(1.-smoothstep(.14,.40,length(r*vec2(1.,1.5))))*step(.37,hash(cell+7.));float grain=noise(q*95.);vec3 dirt=vec3(.25,.225,.18)*(.58+broad*.9+grain*.19);dirt=mix(dirt,vec3(.43,.43,.39)*(.48+hash(cell+8.)*.65),stone*.76);vec3 mud=vec3(.105,.16,.105)*(.6+broad*.8);color=mix(mud,dirt,road);float puddle=smoothstep(.78,.86,noise(q*vec2(2.4,.85)))*road;color=mix(color,vec3(.14,.20,.23),puddle*.65);float crack=1.-smoothstep(.008,.027,abs(noise(q*vec2(2.1,5.2))-.48));float rut=exp(-pow((abs(q.x)-.68)/.23,2.));float damp=smoothstep(.40,.74,noise(q*vec2(3.1,.71)))*rut;
+ color=mix(color,color*vec3(.61,.65,.68),damp*.62);color*=1.-crack*.29*road*(1.-smoothstep(6.,15.,dist));}else if(K>.5&&K<1.5){float vein=sin(T.x*22.)*.045;color*=.72+T.y*.46+vein;}if(K>3.5&&K<4.5){float grit=noise(vec2(wp.x*46.+wp.z*41.,wp.y*58.));float stain=noise(vec2(wp.x*19.+wp.z*17.,wp.y*.52));float damp=1.-.38*exp(-wp.y*.8);color*=damp*(.70+.36*stain+.24*grit);color*=.75+.25*abs(dot(normal,normalize(vec3(-.7,.2,.7))));}if(K>6.5&&K<7.5){float ribs=.55+.45*sin((wp.x+wp.z)*95.);float rust=noise(wp.xz*7.+wp.y*3.)*.6+noise(vec2(wp.y*45.,(wp.x+wp.z)*32.))*.4;color=mix(vec3(.18,.19,.18),vec3(.34,.12,.055),smoothstep(.25,.7,rust))*(.65+.35*ribs);}if(K>5.5&&K<6.5){vec2 q=vec2(wp.z,wp.x*2.+wp.y);float soil=noise(q*9.)*.55+noise(q*48.)*.45;float moss=smoothstep(.58,.76,noise(q*5.));float grit=step(.82,noise(q*90.));color=mix(vec3(.13,.105,.075),vec3(.29,.25,.19),soil);color=mix(color,vec3(.13,.19,.085),moss*.65);color+=grit*.085;}if(K>4.5&&K<5.5){float ripple=noise(wp.xz*vec2(5.,14.));float sheen=pow(1.-abs(normalize(d).y),3.);color=mix(vec3(.105,.105,.075),vec3(.19,.23,.25),sheen*.42+ripple*.20);}if(K>8.5&&K<9.5){color=ksSugi(color,normal,wp,dist);}if(K>9.5&&K<10.5){float rough=noise(wp.xz*42.);float grime=noise(wp.xz*3.7);color*=.62+.26*rough+.30*grime;float moss=smoothstep(.66,.9,noise(wp.xz*6.));color=mix(color,vec3(.12,.16,.115),moss*.30);}if(K>10.5&&K<11.5){float plaster=noise(wp.xz*12.+wp.y*vec2(15.,7.));float stain=noise(wp.xz*1.8+wp.y*vec2(2.,.33));color*=.65+.22*plaster+.28*stain;}if(K>11.5&&K<12.5){color*=.68+.25*noise(wp.xz*19.+wp.y*10.)+.24*noise(wp.xz*3.);}if(K>13.5&&K<14.5){
  vec2 q=wp.xz;float strip=floor(q.x*3.1);
  float warp=q.x+noise(q*vec2(6.,.75))*.025;
  float grain=noise(vec2(warp*140.,q.y*2.7));
@@ -108,16 +112,19 @@ if(K>=39.5&&K<43.5&&endingPropsReady>.5){
  vec4 tex=texture2D(endingProps,(tile+.003+.994*vec2(T.x,1.-T.y))/2.);
  if(tex.a<.66)discard;color=tex.rgb*(.75+.25*noise(wp.xz*.9));if(K<41.5){float gray=dot(color,vec3(.30,.59,.11));color=mix(color,vec3(gray),.24)*vec3(.61,.67,.54);}
 }
-float cone=smoothstep(.78,.965,dot(normalize(d),forward));float l=lamp*cone/(1.+dist*dist*.025);float moon=.57+.15*max(0.,dot(normal,normalize(vec3(-.5,.8,.2))));vec3 lit=color*(vec3(.62,.82,1.04)*moon+vec3(1.35,1.25,1.03)*l);if(ksFarm>.5&&K<13.5&&abs(K-3.)>.45&&abs(K-8.)>.45){float vis=ksVisibility(d);
- if(K<.5||abs(K-6.)<.45)lit=ksWetClay(normal,d,dist,K,lamp,vis,skyAnger);else lit=ksPhysical(color,normal,d,dist,K,lamp,cone,vis,ksQuality,ksTime,skyAnger);}if(K>13.5&&K<24.5){
+if(K>47.5&&K<50.5)color=ksPoleColor(color,normal,wp,K,dist);
+ bool ground=abs(normal.y)>.42&&(K<.5||abs(K-5.)<.45||abs(K-6.)<.45||abs(K-14.)<.45||abs(K-16.)<.45||abs(K-19.)<.45||(K>=29.5&&K<32.5)||abs(K-39.)<.45);
+ if(ground&&!(ksFarm>.5&&(K<.5||abs(K-6.)<.45))){color=ksGroundTint(color);float micro=noise(wp.xz*vec2(24.,31.));color*=1.+(micro-.5)*.16*(ksRelief-1.);vec3 detail=vec3(noise(wp.xz*28.)-.5,0.,noise(wp.xz*31.+17.)-.5);normal=normalize(normal+detail*.20*(ksRelief-1.));}
+ float cone=smoothstep(.78,.965,dot(normalize(d),forward));float scaledDist=ksReachDistance(dist);float l=torch*cone/(1.+scaledDist*scaledDist*.025);float moon=.57+.15*max(0.,dot(normal,normalize(vec3(-.5,.8,.2))));vec3 lit=color*(vec3(.62,.82,1.04)*moon+vec3(1.35,1.25,1.03)*l);if(ksFarm>.5&&((K<13.5&&abs(K-3.)>.45&&abs(K-8.)>.45)||(K>47.5&&K<50.5))){float vis=ksVisibility(d);
+ if(K<.5||abs(K-6.)<.45)lit=ksWetClay(normal,d,dist,K,torch,vis,skyAnger);else lit=ksPhysical(color,normal,d,dist,K,torch,cone,vis,ksQuality,ksTime,skyAnger);}if(K>13.5&&K<24.5){
  // Interior-only light grading: colder shadow, gentle warm torch, edge/height occlusion.
  float ambient=.26+.08*max(0.,dot(normal,normalize(vec3(-.4,.8,.25))));
  float ao=.78+.22*smoothstep(.0,.32,wp.y);
  float recess=wp.y<-.01?.72:1.;
  vec3 warm=vec3(1.22,1.115,.96);
- float tightCone=smoothstep(.945,.991,dot(normalize(d),forward));float shortReach=1./(1.+dist*dist*.40);float narrowTorch=lamp*tightCone*shortReach;lit=color*(vec3(.72,.80,.84)*ambient*ao*recess*.30+warm*narrowTorch*.82);
+ float tightCone=smoothstep(.945,.991,dot(normalize(d),forward));float shortReach=1./(1.+scaledDist*scaledDist*.40);float narrowTorch=torch*tightCone*shortReach;lit=color*(vec3(.72,.80,.84)*ambient*ao*recess*.30+warm*narrowTorch*.82);
  if((K>20.5&&K<22.5)||(K>23.5&&K<24.5))lit+=color*.12*pow(max(0.,dot(normal,-normalize(d))),4.)*l;
-}if(K>2.5&&K<3.5)lit=mix(color,color*.06,red*step(.25,color.r));if(K>7.5&&K<8.5)lit=color;if(K>12.5&&K<13.5){float paper=.88+.12*noise(wp.xy*22.);lit=color*paper*mix(.40,.86,houseReveal);}if(K>25.5&&K<28.5)lit=ksShedLight(color,normal,d,dist,K,lamp,ksFarm,skyAnger);if(K>=29.5){lit+=color*(vec3(.26,.14,.115)*skyAnger+endingDay*.36+endingRoom*.28);if(K>38.5&&K<39.5)lit+=vec3(.38,.29,.22)*l*pow(noise(wp.xz*vec2(8.,19.)+endingTime*.4),4.);}
+}if(K>2.5&&K<3.5)lit=mix(color,color*.06,red*step(.25,color.r));if(K>7.5&&K<8.5)lit=color;if(K>12.5&&K<13.5){float paper=.88+.12*noise(wp.xy*22.);lit=color*paper*mix(.40,.86,houseReveal);}if(K>25.5&&K<28.5)lit=ksShedLight(color,normal,d,dist,K,torch,ksFarm,skyAnger);if(K>=29.5&&K<47.5){lit+=color*(vec3(.26,.14,.115)*skyAnger+endingDay*.36+endingRoom*.28);if(K>38.5&&K<39.5)lit+=vec3(.38,.29,.22)*l*pow(noise(wp.xz*vec2(8.,19.)+endingTime*.4),4.);}
 if(K>44.5&&K<45.5){
  // Gravitational whirlpool: continuous in world space, with jagged turbulent
  // event horizon, inward-moving filaments and locally warped asphalt.
@@ -161,11 +168,12 @@ if(K>44.5&&K<45.5){
   if(strand*(.40+.80*smoke)<.30||smoke<.25)discard;
   lit=mix(vec3(.009,.006,.009),vec3(.14,.077,.067),smoke*strand);
  }
+ if(ground&&!(ksFarm>.5&&(K<.5||abs(K-6.)<.45))){float glint=pow(max(0.,dot(normal,-normalize(d))),7.);lit+=vec3(.055,.060,.065)*l*glint*ksReflection;}
  float farDist=max(0.,dist-(K>=29.5?13.:24.));float groundMist=exp(-max(0.,wp.y)*.065);float haze=noise(wp.xz*.028)*.35+.83;float fog=1.-exp(-farDist*(.008+.008*groundMist)*haze);vec3 sceneFog=mix(vec3(.047,.066,.086),vec3(.077,.025,.031),skyAnger);vec3 result=mix(lit,sceneFog,min(fog,.96));if(K>8.5&&K<12.5){result=mix(sceneFog*.94,result,houseReveal);}
  if(ksFarm>.5){
   vec3 night=ksRoadHorizon(skyAnger);
   if(abs(K-3.)<.45)lit*=.23;
-  else if((K>=13.5&&(K<25.5||K>28.5))||abs(K-8.)<.45)lit*=.08+.75*lamp*ksRoadBeam(dot(normalize(d),forward),dist);
+  else if((K>=13.5&&(K<25.5||(K>28.5&&K<47.5)))||abs(K-8.)<.45)lit*=.08+.75*torch*ksRoadBeam(dot(normalize(d),forward),dist);
   result=mix(lit,night,ksRoadFog(dist,wp.y));
   if(K>8.5&&K<13.5)result=mix(night,result,houseReveal);
  }
@@ -226,14 +234,14 @@ let roadNight=false;
 const skyAngerLocation=gl.getUniformLocation(program,'skyAnger');
 function drawSky({yaw,pitch,red,buf,anger=red?.38:0,dawn=0,photo=false,time=0}){gl.disable(gl.DEPTH_TEST);gl.useProgram(skyProgram);gl.bindBuffer(gl.ARRAY_BUFFER,skyBuf);gl.enableVertexAttribArray(skyA);gl.vertexAttribPointer(skyA,2,gl.FLOAT,false,8,0);gl.uniform1f(skyU.yaw,yaw);gl.uniform1f(skyU.pitch,pitch);gl.uniform1f(skyU.aspect,c.width/c.height);gl.uniform1f(skyU.red,red);gl.uniform1f(skyU.anger,anger);gl.uniform1f(skyU.dawn,dawn);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,photoTexture);gl.uniform1i(skyU.photoClouds,0);gl.uniform1f(skyU.photoReady,photo&&photoReady?1:0);gl.uniform1f(skyU.skyTime,time);gl.uniform1f(skyU.roadNight,roadNight?1:0);gl.drawArrays(gl.TRIANGLES,0,3);gl.useProgram(program);bindMud();gl.uniform1f(skyAngerLocation,anger);gl.bindBuffer(gl.ARRAY_BUFFER,buf);for(let [name,size,offset] of [['p',3,0],['n',3,3],['col',3,6],['uv',2,9],['kind',1,11]]){let loc=gl.getAttribLocation(program,name);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,size,gl.FLOAT,false,48,offset*4)}gl.enable(gl.DEPTH_TEST);}
 let qualityName=chooseQuality();
-const ksUniform={};for(const n of ['ksFarm','ksQuality','ksTime','ksShedTex','ksShedNormal','ksShedReady','ksShedVisible','ksMudTex','ksMudReady'])ksUniform[n]=gl.getUniformLocation(program,n);
+const ksUniform={};for(const n of ['ksFarm','ksQuality','ksTime','ksShedTex','ksShedNormal','ksShedReady','ksShedVisible','ksMudTex','ksMudReady',...TUNING_UNIFORMS])ksUniform[n]=gl.getUniformLocation(program,n);
 const shadow=createShadow(gl,shader,program);
 const shedMap=surfaceTexture(gl,new URL('./rendering/assets/shed-surfaces.png',import.meta.url).href,[117,111,102,175]);
 const shedNormal=surfaceTexture(gl,new URL('./rendering/assets/shed-normal.png',import.meta.url).href,[128,128,25,255]);
 const mudMap=surfaceTexture(gl,new URL('./rendering/assets/wet-clay.png',import.meta.url).href,[128,128,128,128],{repeat:true});
 function bindMud(){mudMap.bind(0);gl.uniform1i(ksUniform.ksMudTex,0);gl.uniform1f(ksUniform.ksMudReady,mudMap.ready?1:0);}
 function beginFrame({farm=false,time=0,eye=[0,0,0],yaw=0,pitch=0,lamp=false,casters=[],shedVisible=false}={}){
- roadNight=farm;gl.useProgram(program);gl.uniform1f(ksUniform.ksFarm,farm?1:0);gl.uniform1f(ksUniform.ksQuality,PRESETS[qualityName].level);gl.uniform1f(ksUniform.ksTime,time);gl.uniform1f(ksUniform.ksShedVisible,shedVisible?1:0);
+ roadNight=farm;gl.useProgram(program);bindTuning(gl,ksUniform);gl.uniform1f(ksUniform.ksFarm,farm?1:0);gl.uniform1f(ksUniform.ksQuality,PRESETS[qualityName].level);gl.uniform1f(ksUniform.ksTime,time);gl.uniform1f(ksUniform.ksShedVisible,shedVisible?1:0);
  shedMap.bind(5);shedNormal.bind(6);gl.uniform1i(ksUniform.ksShedTex,5);gl.uniform1i(ksUniform.ksShedNormal,6);gl.uniform1f(ksUniform.ksShedReady,shedMap.ready&&shedNormal.ready?1:0);bindMud();
  if(farm&&lamp&&PRESETS[qualityName].shadow)shadow.pass({eye,yaw,pitch,casters,w:c.width,h:c.height,resolution:PRESETS[qualityName].shadow});else shadow.off();
 }
