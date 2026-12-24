@@ -1,47 +1,42 @@
-// Wet clay is road-only. A packed world-space map modulates micro relief,
-// retained moisture and clay pigment; larger wheel-rut pools are continuous
-// across chunks. The cracked dry-road appearance survives in nonfarm scenes.
+// World-space wet clay. Large shallow water patches collect in broken ruts.
+// The same photographic grains drive diffuse colour, height and roughness.
 export const wetRoadGLSL=`
-uniform sampler2D ksMudTex;
-uniform float ksMudReady;
 vec3 ksWetClay(vec3 n,vec3 d,float dist,float k,float lamp,float shadow,float anger){
  vec3 v=-normalize(d);if(dot(n,v)<0.)n=-n;
- vec2 q=wp.xz;float road=1.-step(.5,k);
- float rut=exp(-pow(abs(abs(q.x)-.68)/.235,2.))*road;
- float slow=noise(q*vec2(1.3,.43)),broken=noise(q*vec2(5.4,1.6));
- vec4 map=vec4(.5,.5,.5,.5);
- if(ksMudReady>.5)map=texture2D(ksMudTex,q*vec2(.85,.57));
- float wet=clamp(.24+.37*slow+.32*map.b+.23*rut,0.,1.);
- float pool=smoothstep(.38,.72,slow*.62+broken*.24+.29*rut)*rut;
- float film=clamp(wet*wet*(.72+.28*map.b)+pool*.35,0.,1.);
- // Deep brown, compacted road and waterlogged shoulders, not gravel dust.
- vec3 dry=vec3(.30,.239,.178),moist=vec3(.175,.126,.083);
- vec3 base=ksLinear(ksGroundTint(mix(dry,moist,wet)*( .76+.48*map.a)));
- base*=mix(1.,.70,pool);
- base=mix(base,base*vec3(.91,.96,.88),1.-road);
- float fine=1.-smoothstep(5.,16.,dist);
- vec3 micro=vec3(map.r-.5,0.,map.g-.5)*fine*mix(1.1,.35,wet)*(1.-pool*.9);
- // Film fills the clod relief in wet spots; tiny water ripples are not
- // geometry changes and are limited to isolated wheel-rut puddles.
- vec3 bump=normalize(mix(vec3(0.,1.,0.),n,ksRelief)+micro*ksRelief);
- vec3 level=normalize(vec3(.027*sin(q.y*21.+q.x*8.),1.,.025*cos(q.y*13.-q.x*18.)));
- n=normalize(mix(bump,level,pool*.86));
- float rough=mix(.78,.27,wet);rough=mix(rough,.12,pool*.9);rough=mix(.83,rough,clamp(ksReflection,0.,1.));
- float facing=max(.015,dot(v,n)),fresnel=.02+.20*pow(1.-facing,4.);
+ vec2 q=wp.xz;
+ float slow=noise(q*vec2(1.21,.51)),roughPatch=noise(q*vec2(5.1,2.73));
+ float x=q.x+.064*sin(q.y*1.46)+.14*(slow-.5);
+ float rut=1.-smoothstep(.065,.32,abs(abs(x)-.67)+.19*(roughPatch-.5));
+ float coarse=noise(q*vec2(2.44,1.79));
+ vec2 uv=q*vec2(.64,.53)+vec2(.25*slow+.08*roughPatch,.13*coarse);
+ vec3 soil=ksTile(vec2(0.),uv,vec3(.246,.174,.118),dist);
+ float h=dot(soil,vec3(.38,.49,.13));
+ float wet=clamp(.17+.44*slow+.18*roughPatch+.33*rut+.65*(.21-h),0.,1.);
+ float water=smoothstep(.60,.74,slow*.43+coarse*.15+roughPatch*.14+rut*.36+.38*(.2-h));
+ vec3 earth=mix(soil*vec3(1.28,1.24,1.19),vec3(.19,.122,.076),.15);
+ earth*=mix(1.26,.67,wet)*(.87+.27*roughPatch);
+ vec3 base=ksLinear(ksGroundTint(mix(earth,vec3(.108,.077,.051),water*.81)));
+ float nearDetail=(1.-smoothstep(4.,10.,dist))*ksRelief;
+ vec2 slope=vec2(0.);
+ if(ksQuality>.5&&nearDetail>.001){
+  float hx=dot(ksTile(vec2(0.),uv+vec2(.007,0.),soil,dist),vec3(.38,.49,.13));
+  float hy=dot(ksTile(vec2(0.),uv+vec2(0.,.007),soil,dist),vec3(.38,.49,.13));
+  slope=clamp(vec2(h-hx,h-hy)*1.85,vec2(-.39),vec2(.39));
+ }else slope=vec2(roughPatch-.5,coarse-.5)*.24;
+ vec3 clods=normalize(n+vec3(slope.x,0.,slope.y)*nearDetail);
+ vec3 level=normalize(vec3(.019*sin(q.y*26.+q.x*12.),1.,.014*cos(q.y*19.-q.x*15.)));
+ n=normalize(mix(clods,level,water*.96));
+ float facing=max(.012,dot(v,n)),film=clamp(wet*wet*.80+water*.76,0.,1.);
+ float rough=mix(.84,.225,film*clamp(ksReflection,0.,1.));
  vec3 sky=mix(vec3(.22,.32,.44),vec3(.34,.13,.12),anger);
  float beam=lamp*ksRoadBeam(dot(normalize(d),forward),dist)*shadow;
- vec3 moonDir=normalize(vec3(-.45,.80,.28));
- vec3 radiance=base*sky*.020+ksBRDF(base,n,moonDir,v,rough,0.)*vec3(.09,.11,.15)*.032;
- radiance+=ksBRDF(base,n,v,v,rough,0.)*vec3(7.1,6.5,5.55)*beam;
- // A thin wet-film broad lobe and broken reflected sky, kept dark outside
- // the flashlight; not a mirror or a screen-space reflection.
- // Flashlight water film: broad near-coaxial sheen and narrow moving ripple highlights.
- vec3 reflectionNormal=normalize(mix(vec3(0.,1.,0.),level,.55));
- float soft=pow(max(0.,dot(reflectionNormal,v)),2.8);
- float glint=pow(max(0.,dot(reflectionNormal,v)),14.);
- float brokenFilm=.73+.27*noise(q*vec2(23.,9.));
- radiance+=ksReflection*beam*film*brokenFilm*(vec3(.095,.102,.106)*(.30+.70*soft)+vec3(.37,.39,.40)*glint*pool);
- radiance+=ksReflection*sky*(.0015+.033*pool)*fresnel;
+ vec3 radiance=base*sky*.024+ksBRDF(base,n,normalize(vec3(-.45,.80,.28)),v,rough,0.)*vec3(.09,.11,.15)*.032;
+ radiance+=ksBRDF(base,n,v,v,rough,0.)*vec3(7.4,6.72,5.65)*beam;
+ float streak=pow(facing,4.)*(.35+.65*smoothstep(.12,.36,h));
+ float ridge=smoothstep(.245,.43,h)*smoothstep(.18,.59,facing);
+ vec3 sheen=vec3(.094,.102,.11)*film*(.11+.57*streak+.49*ridge);
+ sheen+=vec3(.116,.136,.146)*water*(.54+.69*pow(facing,3.));
+ radiance+=ksReflection*(beam*sheen+sky*(.0007+.013*water)*(.08+.64*pow(1.-facing,4.)));
  return ksDisplay(radiance/(1.+radiance*.48));
 }
 `;

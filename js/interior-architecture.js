@@ -3,8 +3,8 @@ import {CORRIDOR_EDGE,DOOR_OFFSET,DOOR_SECTION_DEPTH,DOOR_OPENING,STAIR,REAR_WAL
 // pre-scale plan; floor 2 uses the x+20 scene. Materials 14+ are interior-only.
 export const M=Object.freeze({floor:14,wall:15,tatami:16,wood:17,paper:18,tile:19,cloth:20,metal:21,glass:22,page:23,ceramic:24});
 export const C=Object.freeze({
- timber:[.126,.080,.048],deep:[.068,.045,.032],edge:[.174,.113,.065],
- floor:[.255,.173,.112],wall:[.43,.395,.335],wall2:[.38,.365,.312],
+ timber:[.108,.066,.043],deep:[.052,.034,.023],edge:[.146,.088,.051],
+ floor:[.199,.126,.079],wall:[.43,.395,.335],wall2:[.38,.365,.312],
  paper:[.47,.445,.367],tatami:[.325,.315,.222],black:[.034,.029,.023],
  metal:[.19,.181,.158],tile:[.35,.365,.333],cloth:[.26,.255,.22],
 });
