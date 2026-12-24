@@ -30,9 +30,9 @@ export function advanceTrio(pack,P,dt){
    a.gait+=dt;
   }else if(a.id===1&&climb>0){
    a.x+=(24.53-a.x)*Math.min(1,dt*5*climb);
-   a.z=Math.max(5.65,a.z-speed*dt*.58);a.gait+=dt;
+   a.z=Math.max(5.65,a.z-speed*dt*.41);a.gait+=dt;
    if(climb<.5&&t>2)a.x=Math.min(a.x,24.08+climb*.9);
-  }else if(t>1.2){
+  }else if(t>1.65){
    const delta=Math.atan2(dx,dz)-a.angle;
    a.angle+=Math.atan2(Math.sin(delta),Math.cos(delta))*Math.min(1,dt*6);
    const step=Math.min(d,speed*dt);
@@ -40,7 +40,7 @@ export function advanceTrio(pack,P,dt){
    a.gait+=Math.hypot(next.x-a.x,next.z-a.z)*.81;
    Object.assign(a,next);
   }else a.gait+=dt*.45;
-  if(t>2.3&&a.y<.85&&d<.89&&clearContact(a.x,a.z,P.px,P.pz,2))hit=true;
+  if(t>2.8&&a.y<.85&&d<.89&&clearContact(a.x,a.z,P.px,P.pz,2))hit=true;
  }
  return hit;
 }
@@ -49,16 +49,16 @@ export function createTrioDraw(R){
  const {gl,program}=R,buf=gl.createBuffer();
  let frame,pack,count;
  // One preallocated interleaved buffer, no per-triangle GL calls.
- let data=new Float32Array(3*2800*36),cursor=0;
- function triangle(a,b,c,color){
+ let data=new Float32Array(3*3950*36),cursor=0;
+ function triangle(a,b,c,color,...uv){
   const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],ex=c[0]-a[0],ey=c[1]-a[1],ez=c[2]-a[2];
   const nx=dy*ez-dz*ey,ny=dz*ex-dx*ez,nz=dx*ey-dy*ex,l=Math.hypot(nx,ny,nz)||1;
   if(cursor+36>data.length){const next=new Float32Array(data.length*2);next.set(data);data=next}
-  for(const p of [a,b,c]){
+  let k=0;for(const p of [a,b,c]){
    data[cursor++]=p[0];data[cursor++]=p[1];data[cursor++]=p[2];
    data[cursor++]=nx/l;data[cursor++]=ny/l;data[cursor++]=nz/l;
    data[cursor++]=color[0];data[cursor++]=color[1];data[cursor++]=color[2];
-   cursor+=2;data[cursor++]=51;
+   data[cursor++]=uv[k++];data[cursor++]=uv[k++];data[cursor++]=51;
   }
  }
  return actors=>{
@@ -76,7 +76,7 @@ export function createTrioDraw(R){
      const lateral=x*u+y*v;
      return [a.x+c*lateral+s*z,a.y+y*u-x*v+.025,a.z+c*z-s*lateral];
     }
-    crawlerMesh(a.id,a.gait,(p,q,r,color)=>triangle(world(p),world(q),world(r),color));
+    crawlerMesh(a.id,a.gait,(p,q,r,color,...uv)=>triangle(world(p),world(q),world(r),color,...uv));
    }
    count=cursor/12;gl.bufferData(gl.ARRAY_BUFFER,data.subarray(0,cursor),gl.DYNAMIC_DRAW);
   }

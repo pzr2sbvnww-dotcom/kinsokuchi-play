@@ -192,7 +192,12 @@ if(K>44.5&&K<45.5){
  if(abs(K-51.)<.45){
   float beam51=torch*smoothstep(.68,.964,dot(normalize(d),forward))/(1.+dist*dist*.115);
   float face51=abs(dot(normal,normalize(d)));
-  lit=color*(.168+beam51*(.68+1.62*face51))+vec3(.055,.048,.045)*beam51*pow(face51,10.);
+  float fibres=noise(T*vec2(216.,138.));
+  float rot=noise(T*16.)*.53+noise(T*49.)*.32+fibres*.15;
+  float scab=smoothstep(.54,.72,rot);
+  color=mix(color,color*vec3(.57,.13,.09),scab)*(.62+.55*fibres);
+  color*=.8+.2*smoothstep(.01,.025,T.y);
+  lit=color*(.21+beam51*(.68+1.62*face51))+vec3(.055,.048,.045)*beam51*pow(face51,10.);
  }
  float farDist=max(0.,dist-(K>=29.5?13.:24.));float groundMist=exp(-max(0.,wp.y)*.065);float haze=noise(wp.xz*.028)*.35+.83;float fog=1.-exp(-farDist*(.008+.008*groundMist)*haze);vec3 sceneFog=mix(vec3(.047,.066,.086),vec3(.077,.025,.031),skyAnger);vec3 result=mix(lit,sceneFog,min(fog,.96));if(K>8.5&&K<12.5){result=mix(sceneFog*.94,result,houseReveal);}
  if(ksFarm>.5){
