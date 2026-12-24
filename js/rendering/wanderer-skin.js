@@ -70,9 +70,9 @@ void main(){
  base*=1.+details*(cloth*(grain*.15+warp*.09)+skin*mottle*.025);
  // Region masks are in the authored Blender rest space (Z-up, -Y face).
  float face=skin*smoothstep(1.53,1.60,R.z)*(1.-smoothstep(-.105,-.055,R.y));
- float forehead=exp(-pow((R.z-1.715)/.037,2.))*exp(-pow(R.x/.057,2.));
- float nose=exp(-pow((R.z-1.633)/.038,2.))*exp(-pow(R.x/.023,2.));
- float cheeks=exp(-pow((R.z-1.607)/.035,2.))*exp(-pow((abs(R.x)-.053)/.028,2.));
+ float forehead=exp(-pow(abs(R.z-1.715)/.037,2.))*exp(-pow(abs(R.x)/.057,2.));
+ float nose=exp(-pow(abs(R.z-1.633)/.038,2.))*exp(-pow(abs(R.x)/.023,2.));
+ float cheeks=exp(-pow(abs(R.z-1.607)/.035,2.))*exp(-pow(abs(abs(R.x)-.053)/.028,2.));
  float oil=face*clamp(forehead*.85+nose,0.,1.);
  // Variable dermal roughness: cheek dryness and narrow T-zone highlights.
  float rough=mix(.88,clamp(dermis.b+.07*mottle+.06*face*cheeks-oil*.17,.37,.83),skin);rough=mix(rough,.72,hair);rough=mix(rough,.27,ey);rough=mix(rough,.54,step(7.5,mat));
