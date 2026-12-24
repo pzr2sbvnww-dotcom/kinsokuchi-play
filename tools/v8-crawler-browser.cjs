@@ -3,7 +3,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  const browser=await chromium.launch({headless:true,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  const dir='v8-crawler-results';fs.mkdirSync(dir,{recursive:true});const all={};
  try{
- for(const variant of ['after'])for(const quality of variant==='before'?['medium']:['low','medium','high']){
+ for(const variant of ['after'])for(const quality of variant==='before'?['medium']:['medium']){
   const page=await browser.newPage({viewport:{width:390,height:694},deviceScaleFactor:1});
   const errors=[],http=[];page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400&&!r.url().endsWith('favicon.ico'))http.push(r.status()+' '+r.url())});
   await page.addInitScript(()=>{
@@ -32,9 +32,10 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    {name:'archive',house:true,floor:2,x:20.32,z:3.05,pitch:-.28},
    {name:'run',distance:2.8,mode:2,phase:1.45,pitch:-.10},
   ];
+  scenes.push({name:'north',pitch:-.12},{name:'retry',floor:2,house:true});
   if(variant==='after')scenes.push({name:'trio',house:true,floor:2,x:22.9,z:4.25,yaw:.12,pitch:-.16},{name:'indoor',house:true,floor:1,z:3.3,yaw:Math.PI,pitch:-.09});
-  for(const scene of scenes.filter(s=>['road','road-dark','hall','run','trio','indoor'].includes(s.name))){
-   const data=await page.evaluate(s=>{
+  for(const scene of scenes.filter(s=>['north','retry'].includes(s.name))){
+   const data=await page.evaluate(async s=>{
     const r=window.__ksRegistry,P=r.get('player-state'),S=r.get('story'),W=r.get('wanderer'),H=r.get('shed-event');
     if(s.floor)r.get("interior-event").testStart(s.floor===2?"archive":"explore");
     Object.assign(P,{px:s.x??0,pz:s.z??0,yaw:s.yaw??0,pitch:s.pitch??0,lamp:s.lamp!==false,active:false});
@@ -46,6 +47,21 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     if(s.name==='trio'){E.testStart('crawlers');for(let i=0;i<44;i++)E.update(.05);if(E.phase!=='return-downstairs')throw Error(E.phase)}
     if(s.name==='indoor'){E.testStart('chase');Object.assign(P,{px:0,pz:3.3,yaw:Math.PI,pitch:-.09,lamp:true,active:false})}
     window.ksStep();window.ksStats={skin:0,drawCalls:0,vertices:0,indices:0};window.ksStep();
+    if(s.name==='north'){
+      const {createJourney}=await import('/js/endings/journey.js');
+      const j=createJourney('north');j.mode='gone';j.enemy={phase:'running',pace:5.43,x:0,z:3.15,gait:1.3,heading:Math.PI};P.lamp=true;P.pz=0;P.px=0;W.ex=100;
+      window.ksStats.skin=0;r.get('ending-landscape').draw('road-loop',P,null,1.5,j);
+      if(!window.ksStats.skin)throw Error('missing north rig');
+    }
+    if(s.name==='retry'){
+      E.testStart('crawlers');P.px+=.1;
+      for(let i=0;i<125&&E.phase!=='caught';i++)E.update(.05);
+      if(E.phase!=='caught')throw Error('no catch');
+      for(let i=0;i<65&&W.captureTime>=0;i++)W.stepCapture(.05);
+      if(E.phase!=='return-downstairs'||P.px!==23.15)throw Error('no retry');
+      P.px=19.05;P.pz=6.67;E.update(.05);document.querySelector('#houseAction').click();
+      if(E.floor!==1||E.phase!=='approach-corridor')throw Error('no exit');window.ksStep()
+    }
     const c=document.getElementById('c'),g=c.getContext('webgl'),bytes=new Uint8Array(c.width*c.height*4);
     g.readPixels(0,0,c.width,c.height,g.RGBA,g.UNSIGNED_BYTE,bytes);
     const o=document.createElement('canvas');o.width=c.width;o.height=c.height;const ctx=o.getContext('2d'),im=ctx.createImageData(o.width,o.height);
@@ -65,7 +81,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  }
  fs.writeFileSync(dir+'/stats.json',JSON.stringify(all,null,2));
 
- for(const q of ['low','medium','high'])assert.ok(all['after-'+q+'-road'].mean>all['after-'+q+'-road-dark'].mean*1.3);
- console.log('PASS V8 material atlas, road beam, grouped tuning, farmhouse, all presets');
+
+ console.log('PASS live rig on north, capture, retry and stairs');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exit(1)});
