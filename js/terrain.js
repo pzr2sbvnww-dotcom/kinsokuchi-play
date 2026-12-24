@@ -1,18 +1,65 @@
 // Feature owns its private state. Only the API below is shared.
 export const dependencies = ["renderer"];
+export function roadHeight(x,z){
+ const ax=Math.abs(x),edge=Math.min(1,ax/1.43);
+ const crown=.046*(1-edge*edge)-.016;
+ // wheel tracks and irregular erosion; no traversal-blocking geometry.
+ const wheel=Math.exp(-Math.pow((ax-.68)/.19,2));
+ const ruts=wheel*(.029+.016*Math.sin(z*.83+x*3)+.009*Math.cos(z*2.6));
+ const uneven=.021*Math.sin(z*1.18+x*2.6)*Math.sin(z*.58-x*4.1)+.009*Math.cos(z*6.1+x*8.0);
+ return crown-ruts+uneven;
+}
 export function init(ctx){
 const R=ctx.renderer,gl=R.gl;
 const first=()=>R.arr.length/12;
+// Fixed playable lane, but a genuinely sculpted surface. All heights are
+// visual only: the centre stays close to the original collision plane.
+
 const edge=(z)=>1.40+.027*Math.sin(z*.79)+.014*Math.sin(z*2.1);
-for(let z=-100;z<450;z+=2){
- const z1=z+2,w0=edge(z),w1=edge(z1);
- R.quad([-w0,0,z],[-w1,0,z1],[w1,0,z1],[w0,0,z],[.3,.3,.3],0);
+const shoulder=(z)=>1.74+.055*Math.sin(z*.61)+.021*Math.sin(z*2.8);
+const rows=[-1,-.86,-.65,-.43,-.21,0,.21,.43,.65,.86,1];
+const roadChunks=[],rockChunks=[];
+for(let z0=-100;z0<450;z0+=12){
+ const start=first(),end=Math.min(450,z0+12);
+ for(let z=z0;z<end;z+=.5){
+ const z1=z+.5,w0=edge(z),w1=edge(z1);
+ const lane=(t,z,w)=>[t*w,roadHeight(t*w,z),z];
+ for(let i=0;i<rows.length-1;i++){
+  const a=rows[i],b=rows[i+1];
+  R.quad(lane(a,z,w0),lane(a,z1,w1),lane(b,z1,w1),lane(b,z,w0),[.30,.30,.30],0);
+ }
  for(let side of [-1,1]){
-  let x0=side*w0,x1=side*w1,b0=side*(1.69+.041*Math.sin(z*.61)),b1=side*(1.69+.041*Math.sin(z1*.61));
-  R.quad([x0,0,z],[x1,0,z1],[b1,-.20,z1],[b0,-.20,z],[.23,.19,.13],6);
-  R.quad([b0,-.20,z],[b1,-.20,z1],[side*160,-.20,z1],[side*160,-.20,z],[.17,.30,.38],5);
+  const x0=side*w0,x1=side*w1,b0=side*shoulder(z),b1=side*shoulder(z1);
+  const bank=(x,z)=>-.07+.028*Math.sin(z*4.3+side*2)+.013*Math.cos(z*9.1);
+  const a0=[x0,roadHeight(x0,z),z],a1=[x1,roadHeight(x1,z1),z1];
+  const lip0=[b0,bank(b0,z),z],lip1=[b1,bank(b1,z1),z1];
+  const ditch0=[b0+side*.19,-.235+.021*Math.sin(z*2.9),z],ditch1=[b1+side*.19,-.235+.021*Math.sin(z1*2.9),z1];
+  R.quad(a0,a1,lip1,lip0,[.23,.19,.13],6);
+  R.quad(lip0,lip1,ditch1,ditch0,[.19,.15,.11],6);
+  R.quad([ditch0[0],-.20,z],[ditch1[0],-.20,z1],[side*160,-.20,z1],[side*160,-.20,z],[.17,.30,.38],5);
  }
 }
+ roadChunks.push({z:z0+6,start,count:first()-start});
+}
+// Small irregular stones actually protrude and receive/cast torch light.
+// Deterministic and sparse enough for mobile; primarily on the shoulders.
+let rockSeed=19171;
+function rockRandom(){rockSeed=(Math.imul(rockSeed,1664525)+1013904223)>>>0;return rockSeed/4294967296}
+for(let z0=-36;z0<240;z0+=12){
+ const start=first();
+ for(let z=z0;z<Math.min(240,z0+12);z+=.35){
+ for(let side of [-1,1]){
+  if(rockRandom()<.26)continue;
+  let zz=z+(rockRandom()-.5)*.32,x=side*(.98+rockRandom()*.42);
+  const y=roadHeight(x,zz),r=.018+Math.pow(rockRandom(),2)*.065,h=r*(.37+.38*rockRandom()),a=rockRandom()*Math.PI*2;
+  const cv=.25+rockRandom()*.17,col=[cv,cv*.96,cv*.84];let base=[],top=[];
+  for(let i=0;i<5;i++){const t=a+i*Math.PI*2/5,rr=r*(.72+.45*rockRandom());base.push([x+Math.cos(t)*rr,y-.012,zz+Math.sin(t)*rr]);top.push([x+Math.cos(t)*rr*.49,y+h*(.68+.32*rockRandom()),zz+Math.sin(t)*rr*.49]);}
+  const peak=[x+r*.12,y+h,zz-r*.13];for(let i=0;i<5;i++){const j=(i+1)%5;R.quad(base[i],top[i],top[j],base[j],col,4);R.tri(top[i],peak,top[j],col,4);}
+ }
+}
+ rockChunks.push({z:z0+6,start,count:first()-start});
+}
+const foregroundEnd=first();
 function box(x,y,z,w,h,d,col,k=2){let a=[x-w/2,y,z-d/2],b=[x+w/2,y,z-d/2],c=[x+w/2,y,z+d/2],e=[x-w/2,y,z+d/2],A=[a[0],y+h,a[2]],B=[b[0],y+h,b[2]],C=[c[0],y+h,c[2]],E=[e[0],y+h,e[2]];ctx.renderer.quad(a,b,B,A,col,k);ctx.renderer.quad(b,c,C,B,col,k);ctx.renderer.quad(c,e,E,C,col,k);ctx.renderer.quad(e,a,A,E,col,k);ctx.renderer.quad(A,B,C,E,col,k)}
 // Fixed distant paddy canopy, houses and power poles.
 for(let z=-90;z<440;z+=10)for(let side of [-1,1])ctx.renderer.quad([side*16.05,.37,z],[side*100,.37,z],[side*100,.37,z+10],[side*16.05,.37,z+10],[.12,.25,.10],1);
@@ -78,7 +125,7 @@ function rice(z0,z1,detailed){
  }
  if(detailed)for(let z=z0;z<z1;z+=.72)for(let side of [-1,1]){
   if(rand()<.4)continue;let x=side*(1.48+rand()*.13);
-  for(let k=0;k<3;k++)leaf(x,z,.16+rand()*.20,rand()*6.28,.007,.14,2,[.12,.23,.075],-.045);
+  for(let k=0;k<3;k++)leaf(x,z,.16+rand()*.20,rand()*6.28,.007,.14,2,[.12,.23,.075],roadHeight(x,z)-.045);
  }
  return {start,count:first()-start};
 }
@@ -90,8 +137,17 @@ const count=first(),buf=gl.createBuffer();
 gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(R.arr),gl.STATIC_DRAW);R.arr=null;
 for(let [name,size,offset] of [['p',3,0],['n',3,3],['col',3,6],['uv',2,9],['kind',1,11]]){let loc=gl.getAttribLocation(R.program,name);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,size,gl.FLOAT,false,48,offset*4)}
 let U={};for(let n of ['eye','yaw','pitch','aspect','forward','lamp','red','skyAnger'])U[n]=gl.getUniformLocation(R.program,n);
+function visibleRange(list,z,distance){
+ const nearby=list.filter(c=>Math.abs(c.z-z)<=distance+6);
+ if(!nearby.length)return [];
+ const a=nearby[0],b=nearby[nearby.length-1];
+ return [{start:a.start,count:b.start+b.count-a.start}];
+}
 function ranges(z,quality){
- const result=[{start:0,count:staticCount}];
+ // Road mesh is continuous, so adjacent 12m chunks form one draw call.
+ // Beyond the dark fog there is no visible terrain to submit. Other scenes
+ // retain full geometry to avoid altering the existing return/ending staging.
+ const result=R.roadNight?[...visibleRange(roadChunks,z,40),...visibleRange(rockChunks,z,30),{start:foregroundEnd,count:staticCount-foregroundEnd}]:[{start:0,count:staticCount}];
  for(const chunk of chunks){const d=Math.abs(chunk.z-z);if(d>quality.far+6)continue;result.push(d<=quality.near?chunk.hi:chunk.lo);}
  return result;
 }
@@ -102,7 +158,7 @@ function draw(z){
 function shadowCasters(z){
  // Static geometry includes road, poles and background structures.
  // Avoid vegetation as a caster: its dynamic bend is in the main shader.
- return [{buf,count:staticCount,start:0}];
+ return [...visibleRange(roadChunks,z,29),...visibleRange(rockChunks,z,20),{start:foregroundEnd,count:staticCount-foregroundEnd}].map(r=>({...r,buf}));
 }
 return Object.freeze({
  get U(){return U;},get box(){return box;},get buf(){return buf;},get count(){return count;},

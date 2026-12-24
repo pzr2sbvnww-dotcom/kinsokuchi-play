@@ -1,5 +1,6 @@
 // Blender master, indexed vertex buffers and CPU skinning for WebGL 1.
 // Nothing in this module owns actor movement, AI, collisions, or game events.
+import {roadNightGLSL} from "./materials.js";
 export function parseWanderer(buffer){
  const h=new Uint32Array(buffer,0,8),[magic,n,ni,nb,nf,idle,walk,run]=h;
  if(magic!==0x3157534b||n<1000||n>65535||ni%3||ni>400000||nb>255||nf!==idle+walk+run)throw Error('invalid wanderer skin header');
@@ -48,28 +49,34 @@ void main(){float c=cos(heading),s=sin(heading);vec3 w=origin+vec3(p.x*c+p.z*s,p
  gl.attachShader(p,shader(gl.FRAGMENT_SHADER,`
 precision highp float;
 varying vec3 N,W,R;varying vec4 C;uniform vec3 eye,forward;uniform float lamp,red,blenderSkin;
+${roadNightGLSL}
 void main(){
  vec3 d=W-eye,n=normalize(N),v=-normalize(d);float dist=length(d);
  float mat=C.a*255.,skin=1.-step(.5,mat),hair=step(3.5,mat)*(1.-step(4.5,mat)),ey=step(4.5,mat)*(1.-step(5.5,mat)),cloth=step(.5,mat)*(1.-step(3.5,mat));
  if(dot(n,v)<0.)n=-n;
- float details=1.-smoothstep(3.,9.,dist),grain=sin(R.x*430.+R.y*49.)*sin(R.z*460.-R.y*37.),pores=sin(R.x*780.+R.y*815.)*sin(R.z*710.+R.y*103.);
- vec3 base=pow(max(C.rgb,vec3(.003)),vec3(2.2));base*=1.+details*(cloth*grain*.13+skin*pores*.065);
- float rough=mix(.87,.61,skin);rough=mix(rough,.71,hair);rough=mix(rough,.22,ey);rough=mix(rough,.51,step(7.5,mat));
- vec3 tangent=normalize(cross(abs(n.y)>.95?vec3(1.,0.,0.):vec3(0.,1.,0.),n));n=normalize(n+tangent*details*(cloth*grain*.067+skin*pores*.025));
- float cone=smoothstep(.78,.965,dot(normalize(d),forward)),fall=lamp*cone/(1.+dist*dist*.045);
- float nl=max(0.,dot(n,v)),moon=max(0.,dot(n,normalize(vec3(-.45,.82,.25))));
- float a2=pow(rough,4.),den=nl*nl*(a2-1.)+1.,spec=.04*a2/(3.14159*max(.0005,den*den))*nl*.19;
- vec3 amb=mix(vec3(.15,.21,.30),vec3(.22,.10,.10),red);
- vec3 lit=base*(amb*(.48+moon*.52)+vec3(1.8,1.55,1.23)*fall*(.19+.81*nl))+spec*fall+vec3(.022,.009,.005)*skin*fall*nl*(1.-nl);
- // The black eyeballs stay black, but show a restrained specular glint.
+ float details=1.-smoothstep(2.7,8.5,dist);
+ float grain=sin(R.x*285.+R.y*65.)*sin(R.z*310.-R.y*51.),warp=sin(R.x*103.+R.z*42.)*sin(R.z*118.+R.y*53.);
+ float pores=sin(R.x*695.+R.y*815.)*sin(R.z*710.+R.y*103.),mottle=sin(R.x*97.+R.z*75.+R.y*34.)*sin(R.z*45.-R.y*53.);
+ vec3 base=pow(max(C.rgb,vec3(.003)),vec3(2.2));
+ base*=1.+details*(cloth*(grain*.15+warp*.09)+skin*(pores*.05+mottle*.06));
+ float rough=mix(.88,.59+.07*mottle,skin);rough=mix(rough,.72,hair);rough=mix(rough,.27,ey);rough=mix(rough,.54,step(7.5,mat));
+ vec3 tangent=normalize(cross(abs(n.y)>.95?vec3(1.,0.,0.):vec3(0.,1.,0.),n));
+ vec3 bitangent=cross(n,tangent);n=normalize(n+tangent*details*(cloth*(grain*.09+warp*.07)+skin*pores*.027)+bitangent*details*cloth*warp*.10);
+ float fall=lamp*ksRoadBeam(dot(normalize(d),forward),dist),nl=max(0.,dot(n,v)),moon=max(0.,dot(n,normalize(vec3(-.45,.82,.25))));
+ float a2=pow(rough,4.),den=nl*nl*(a2-1.)+1.,spec=min(.12,.04*a2/(3.14159*max(.0005,den*den))*nl*.17);
+ vec3 amb=mix(vec3(.15,.21,.30),vec3(.22,.10,.10),red)*.037;
+ vec3 lit=base*(amb*(.35+moon*.65)+vec3(2.65,2.38,1.98)*fall*(.065+.935*nl))+spec*fall;
+ lit+=vec3(.016,.007,.004)*skin*fall*nl*(1.-nl);
+ float fibre=pow(max(0.,1.-abs(dot(bitangent,v))),12.);
+ lit+=vec3(.012,.011,.010)*hair*fibre*fall*nl;
  vec3 rgb=pow(max(vec3(0.),lit/(1.+lit*.45)),vec3(.4545));
- float fog=1.-exp(-max(0.,dist-20.)*.021);
- gl_FragColor=vec4(mix(rgb,mix(vec3(.047,.066,.086),vec3(.077,.025,.031),red),fog)*blenderSkin,1.);
+ float fog=ksRoadFog(dist,W.y);gl_FragColor=vec4(mix(rgb,ksRoadHorizon(red*.38),fog)*blenderSkin,1.);
+
 }
 `));gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));
  for(const n of ['p','n','rest','colorStyle'])attrs[n]=gl.getAttribLocation(p,n);
  for(const n of ['eye','origin','yaw','pitch','aspect','heading','forward','lamp','red','blenderSkin'])u[n]=gl.getUniformLocation(p,n);
- fetch(new URL('./assets/wanderer-v3.ksw',import.meta.url)).then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.arrayBuffer()}).then(buffer=>{
+ fetch(new URL('./assets/wanderer-v4.ksw',import.meta.url)).then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.arrayBuffer()}).then(buffer=>{
   mesh=parseWanderer(buffer);out=new Float32Array(mesh.n*6);matrices=new Float32Array(mesh.nb*12);
   buf=gl.createBuffer();staticBuf=gl.createBuffer();indexBuf=gl.createBuffer();
   // Rest-space coordinates + color and material kind; only posed p/n update.

@@ -2,7 +2,7 @@
 // remain the stable interface; future GLB assets can supply the same maps.
 // Proc maps are used instead of claiming to have authored normal/ORM textures.
 export const MATERIALS=Object.freeze({
-  road:{kind:0,roughness:.87,metallic:0,ao:.86,height:.035},
+  road:{kind:0,roughness:.86,metallic:0,ao:.86,height:.10},
   rice:{kind:1,roughness:.68,metallic:0,ao:.80,height:.01,transmission:.23},
   weatheredWood:{kind:2,roughness:.82,metallic:0,ao:.86,height:.04},
   emissiveWindow:{kind:3,roughness:.58,metallic:0,ao:1},
@@ -20,6 +20,21 @@ export const MATERIALS=Object.freeze({
   steel:{kind:21,roughness:.44,metallic:.65,ao:.9,height:.02},
 });
 const branches=Object.values(MATERIALS).map(m=>`if(abs(k-${m.kind.toFixed(1)})<.45) s=vec4(${[m.roughness,m.metallic,m.ao,m.height??0].map(x=>x.toFixed(3)).join(',')});`).join('\n');
+export const roadNightGLSL=`
+// Road-only light profile. The view cone and distance are independent:
+ // the hotspot stays visible nearby, but beyond the beam the world vanishes.
+float ksRoadBeam(float facing,float dist){
+ float center=smoothstep(.865,.987,facing);
+ float reach=1.-smoothstep(11.,28.,dist);
+ return center*reach/(1.+dist*dist*.033);
+}
+float ksRoadFog(float dist,float y){
+ return 1.-exp(-max(0.,dist-7.)*(.096+.032*exp(-max(0.,y)*.43)));
+}
+vec3 ksRoadHorizon(float red){
+ return mix(vec3(.009,.013,.020),vec3(.018,.008,.012),red);
+}
+`;
 export const materialGLSL=`
 vec3 ksLinear(vec3 c){return pow(max(c,vec3(0.)),vec3(2.2));}
 vec3 ksDisplay(vec3 c){return pow(max(c,vec3(0.)),vec3(1./2.2));}
@@ -39,9 +54,15 @@ vec3 ksBump(vec3 n,vec3 p,float height,float k,float dist,float time){
   float a=sin(p.x*11.+p.z*3.4+time*1.4),b=cos(p.z*13.-p.x*2.6-time*1.2);
   return normalize(n+vec3(a*.105,0.,b*.075)*f);
  }
+ if(k<.5){
+  float gx=sin(p.x*49.+p.z*17.)*.65+sin(p.x*138.+p.z*62.)*.35;
+  float gz=cos(p.z*43.-p.x*19.)*.65+cos(p.z*151.-p.x*67.)*.35;
+  return normalize(n+vec3(gx,0.,gz)*height*f);
+ }
  vec3 r=vec3(sin(p.x*81.+p.z*23.+p.y*13.),sin(p.y*97.+p.x*31.),cos(p.z*77.+p.y*21.+p.x*17.));
  return normalize(n+(r-n*dot(r,n))*height*f);
 }
+${roadNightGLSL}
 vec3 ksPhysical(vec3 color,vec3 n,vec3 d,float dist,float k,float lamp,float cone,float shadow,float quality,float tm,float anger){
  vec3 v=-normalize(d);if(dot(n,v)<0.)n=-n;
  vec4 s=ksSurface(k);float rough=s.x,metal=s.y;
@@ -52,14 +73,14 @@ vec3 ksPhysical(vec3 color,vec3 n,vec3 d,float dist,float k,float lamp,float con
  vec3 sky=mix(vec3(.23,.34,.48),vec3(.37,.13,.12),anger);
  float hemi=.49+.51*max(0.,n.y);
  float contact=s.z*mix(.69,1.,smoothstep(-.22,.42,wp.y));
- vec3 radiance=base*sky*hemi*contact+ksBRDF(base,n,moonDir,v,rough,metal)*vec3(.25,.32,.43);
- float falloff=1./(1.+dist*dist*.047);
- radiance+=ksBRDF(base,n,v,v,rough,metal)*vec3(4.6,4.0,3.15)*lamp*cone*falloff*shadow;
- if(abs(k-1.)<.45)radiance+=base*vec3(.28,.34,.19)*abs(dot(n,moonDir))*.32;
+ vec3 radiance=(base*sky*hemi*contact+ksBRDF(base,n,moonDir,v,rough,metal)*vec3(.25,.32,.43))*.030;
+ float falloff=ksRoadBeam(dot(normalize(d),forward),dist);
+ radiance+=ksBRDF(base,n,v,v,rough,metal)*vec3(6.7,5.95,4.85)*lamp*falloff*shadow;
+ if(abs(k-1.)<.45)radiance+=base*vec3(.28,.34,.19)*abs(dot(n,moonDir))*.018;
  if(abs(k-5.)<.45){
   float F=.022+.29*pow(1.-abs(dot(n,v)),5.);
-  radiance=mix(radiance,sky*.085,F);
-  float glint=pow(max(0.,dot(reflect(-moonDir,n),v)),65.);radiance+=glint*vec3(.09,.12,.15); 
+  radiance=mix(radiance,sky*.003,F);
+  float glint=pow(max(0.,dot(reflect(-moonDir,n),v)),65.);radiance+=glint*vec3(.003,.004,.005); 
  }
  // Reinhard shoulder only on highlights, retain the night exposure.
  return ksDisplay(radiance/(1.+radiance*.46));

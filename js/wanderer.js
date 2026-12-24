@@ -1,6 +1,6 @@
 // Feature owns its private state. Only the API below is shared.
 import {createWandererModel} from "./rendering/wanderer-model.js";
-import {createBlenderWanderer} from "./rendering/wanderer-skin.js?v=20261224-v3";
+import {createBlenderWanderer} from "./rendering/wanderer-skin.js?v=20261224-v4";
 export const dependencies = ["audio-system","dom","player-state","renderer","shed-event","shed-geometry","story"];
 // The observer sees the back when the actor travels away, not a front-facing
 // billboard sliding backwards. A stationary actor keeps its last movement direction.
@@ -54,15 +54,16 @@ if(!f.ready&&(!blenderModel?.ready||peek))return;
 // All presets use the small rig when available; original atlas is the fallback.
 if(!peek&&!ctx["shed-event"].inside&&ctx.story.stage>=3&&ctx.story.stage<=4&&model&&(blenderModel?.ready||(frontAtlas.ready&&rearAtlas.ready))){
  const d=Math.hypot(player.px-ex,player.pz-ez);
- if(d<45&&(player.lamp||d<14)){
+ if(d<29&&(player.lamp||d<10)){
  const angle=heading?Math.atan2(heading.x,heading.z):Math.atan2(player.px-ex,player.pz-ez);
  model.draw({x:ex,z:ez,heading:angle,mode,phase,player,eye:[player.px,1.65+ctx["audio-system"].ksBob,player.pz],red:ctx.story.red,front:frontAtlas.t,rear:rearAtlas.t});return;
  }
+ if(blenderModel?.ready)return;
 }
 
 const frame=rear?Math.floor(phase*2)%8:mode===1?0:(mode===2?4:0)+Math.floor(phase)%4;
 const u=peek?[0,0,1,1]:[(frame%f.cols)/f.cols+.5/f.w,Math.floor(frame/f.cols)/f.rows+.5/f.h,1/f.cols-1/f.w,1/f.rows-1/f.h];
-let d=Math.hypot(ex-ctx["player-state"].px,ez-ctx["player-state"].pz),dot=((ex-ctx["player-state"].px)*Math.sin(ctx["player-state"].yaw)+(ez-ctx["player-state"].pz)*Math.cos(ctx["player-state"].yaw))/Math.max(.01,d);const indoors=ctx.story.stage>=5;let l=indoors?(ctx["player-state"].lamp&&dot>.945?.78/(1+d*d*.04):.035):(ctx["player-state"].lamp&&dot>.75?.85/(1+d*d*.008):.14)*Math.max(0,1-d/(ctx["player-state"].lamp?43:13));if(!peek&&(ctx.story.stage===3||ctx.story.stage===4)&&d<45)l=Math.max(l,.065*Math.max(.35,1-d/65));if(rear&&indoors&&d<5)l=Math.max(l,.07*(1-d/8));if(visibility==='encounter'&&indoors&&ctx["player-state"].lamp&&dot>.88)l=Math.max(l,.72/(1+d*d*.014));if(visibility==='closet'&&indoors)l=Math.max(l,.26);if(peek)l=.62;if(l<.012)return;ctx.renderer.gl.useProgram(ep);ctx.renderer.gl.bindBuffer(ctx.renderer.gl.ARRAY_BUFFER,eb);ctx.renderer.gl.enableVertexAttribArray(ea);ctx.renderer.gl.vertexAttribPointer(ea,2,ctx.renderer.gl.FLOAT,false,8,0);ctx.renderer.gl.uniform3f(eu.eye,ctx["player-state"].px,1.65+ctx["audio-system"].ksBob,ctx["player-state"].pz);ctx.renderer.gl.uniform3f(eu.enemy,ex,peek?1.33:0,ez);ctx.renderer.gl.uniform1f(eu.peek,peek?1:0);ctx.renderer.gl.uniform1f(eu.spriteWidth,rear?.66:.92);ctx.renderer.gl.uniform4f(eu.uvRect,...u);ctx.renderer.gl.uniform1f(eu.yaw,ctx["player-state"].yaw);ctx.renderer.gl.uniform1f(eu.pitch,ctx["player-state"].pitch);ctx.renderer.gl.uniform1f(eu.aspect,ctx.renderer.c.width/ctx.renderer.c.height);ctx.renderer.gl.uniform1f(eu.light,l);ctx.renderer.gl.activeTexture(ctx.renderer.gl.TEXTURE0);ctx.renderer.gl.bindTexture(ctx.renderer.gl.TEXTURE_2D,f.t);ctx.renderer.gl.uniform1i(eu.tex,0);ctx.renderer.gl.drawArrays(ctx.renderer.gl.TRIANGLES,0,6)}
+let d=Math.hypot(ex-ctx["player-state"].px,ez-ctx["player-state"].pz),dot=((ex-ctx["player-state"].px)*Math.sin(ctx["player-state"].yaw)+(ez-ctx["player-state"].pz)*Math.cos(ctx["player-state"].yaw))/Math.max(.01,d);const indoors=ctx.story.stage>=5;let l=indoors?(ctx["player-state"].lamp&&dot>.945?.78/(1+d*d*.04):.035):(ctx["player-state"].lamp&&dot>.75?.85/(1+d*d*.008):.14)*Math.max(0,1-d/(ctx["player-state"].lamp?43:13));if(!peek&&(ctx.story.stage===3||ctx.story.stage===4)){const beam=ctx["player-state"].lamp&&dot>.87?Math.min(1,(dot-.87)/.10):0;l=Math.max(.013,beam*.86/(1+d*d*.033))*Math.max(0,1-d/28);}if(rear&&indoors&&d<5)l=Math.max(l,.07*(1-d/8));if(visibility==='encounter'&&indoors&&ctx["player-state"].lamp&&dot>.88)l=Math.max(l,.72/(1+d*d*.014));if(visibility==='closet'&&indoors)l=Math.max(l,.26);if(peek)l=.62;if(l<.012)return;ctx.renderer.gl.useProgram(ep);ctx.renderer.gl.bindBuffer(ctx.renderer.gl.ARRAY_BUFFER,eb);ctx.renderer.gl.enableVertexAttribArray(ea);ctx.renderer.gl.vertexAttribPointer(ea,2,ctx.renderer.gl.FLOAT,false,8,0);ctx.renderer.gl.uniform3f(eu.eye,ctx["player-state"].px,1.65+ctx["audio-system"].ksBob,ctx["player-state"].pz);ctx.renderer.gl.uniform3f(eu.enemy,ex,peek?1.33:0,ez);ctx.renderer.gl.uniform1f(eu.peek,peek?1:0);ctx.renderer.gl.uniform1f(eu.spriteWidth,rear?.66:.92);ctx.renderer.gl.uniform4f(eu.uvRect,...u);ctx.renderer.gl.uniform1f(eu.yaw,ctx["player-state"].yaw);ctx.renderer.gl.uniform1f(eu.pitch,ctx["player-state"].pitch);ctx.renderer.gl.uniform1f(eu.aspect,ctx.renderer.c.width/ctx.renderer.c.height);ctx.renderer.gl.uniform1f(eu.light,l);ctx.renderer.gl.activeTexture(ctx.renderer.gl.TEXTURE0);ctx.renderer.gl.bindTexture(ctx.renderer.gl.TEXTURE_2D,f.t);ctx.renderer.gl.uniform1i(eu.tex,0);ctx.renderer.gl.drawArrays(ctx.renderer.gl.TRIANGLES,0,6)}
 return Object.freeze({
     get shadowCaster(){return shadowCaster;},
     get beginCapture(){return beginCapture;},
