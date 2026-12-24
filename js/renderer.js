@@ -1,6 +1,6 @@
 import {agedSurfacesGLSL} from "./rendering/aged-surfaces.js";
 import {tuningGLSL,TUNING_UNIFORMS,bindTuning} from "./rendering/stage-tuning.js";
-import {woodPoleGLSL} from "./rendering/wood-pole.js";
+import {woodPoleGLSL} from "./rendering/wood-pole.js?v=20261224-v8";
 // Feature owns its private state. Only the API below is shared.
 import {surfaceTexture} from "./rendering/surface-texture.js";
 import {shedGLSL} from "./rendering/shed-light.js";
@@ -25,7 +25,9 @@ void main(){
  // its footprint while it exists; the original terrain is otherwise intact.
  if(ksShedVisible>.5&&abs(K-1.)<.45&&wp.x>1.66&&wp.x<5.24&&wp.z>-24.24&&wp.z<-19.76)discard;
  vec3 d=wp-eye;float dist=length(d);vec3 color=C;vec3 normal=normalize(N);float torch=lamp*ksBrightness;if(K<.5&&ksFarm<.5){vec2 q=wp.xz;float broad=noise(q*1.6)*.45+noise(q*7.)*.3+noise(q*30.)*.25;float edge=1.4+.075*sin(q.y*.8)+.045*sin(q.y*3.2);float road=1.-smoothstep(edge-.13,edge+.27,abs(q.x));vec2 st=q*26.;vec2 cell=floor(st),r=fract(st)-vec2(.25+.5*hash(cell),.25+.5*hash(cell+19.));float stone=(1.-smoothstep(.14,.40,length(r*vec2(1.,1.5))))*step(.37,hash(cell+7.));float grain=noise(q*95.);vec3 dirt=vec3(.25,.225,.18)*(.58+broad*.9+grain*.19);dirt=mix(dirt,vec3(.43,.43,.39)*(.48+hash(cell+8.)*.65),stone*.76);vec3 mud=vec3(.105,.16,.105)*(.6+broad*.8);color=mix(mud,dirt,road);float puddle=smoothstep(.78,.86,noise(q*vec2(2.4,.85)))*road;color=mix(color,vec3(.14,.20,.23),puddle*.65);float crack=1.-smoothstep(.008,.027,abs(noise(q*vec2(2.1,5.2))-.48));float rut=exp(-pow((abs(q.x)-.68)/.23,2.));float damp=smoothstep(.40,.74,noise(q*vec2(3.1,.71)))*rut;
- color=mix(color,color*vec3(.61,.65,.68),damp*.62);color*=1.-crack*.29*road*(1.-smoothstep(6.,15.,dist));}else if(K>.5&&K<1.5){float vein=sin(T.x*22.)*.045;color*=.72+T.y*.46+vein;}if(K>3.5&&K<4.5){float grit=noise(vec2(wp.x*46.+wp.z*41.,wp.y*58.));float stain=noise(vec2(wp.x*19.+wp.z*17.,wp.y*.52));float damp=1.-.38*exp(-wp.y*.8);color*=damp*(.70+.36*stain+.24*grit);color*=.75+.25*abs(dot(normal,normalize(vec3(-.7,.2,.7))));}if(K>6.5&&K<7.5){float ribs=.55+.45*sin((wp.x+wp.z)*95.);float rust=noise(wp.xz*7.+wp.y*3.)*.6+noise(vec2(wp.y*45.,(wp.x+wp.z)*32.))*.4;color=mix(vec3(.18,.19,.18),vec3(.34,.12,.055),smoothstep(.25,.7,rust))*(.65+.35*ribs);}if(K>5.5&&K<6.5){vec2 q=vec2(wp.z,wp.x*2.+wp.y);float soil=noise(q*9.)*.55+noise(q*48.)*.45;float moss=smoothstep(.58,.76,noise(q*5.));float grit=step(.82,noise(q*90.));color=mix(vec3(.13,.105,.075),vec3(.29,.25,.19),soil);color=mix(color,vec3(.13,.19,.085),moss*.65);color+=grit*.085;}if(K>4.5&&K<5.5){float ripple=noise(wp.xz*vec2(5.,14.));float sheen=pow(1.-abs(normalize(d).y),3.);color=mix(vec3(.105,.105,.075),vec3(.19,.23,.25),sheen*.42+ripple*.20);}if(K>8.5&&K<9.5){color=ksSugi(color,normal,wp,dist);}if(K>9.5&&K<10.5){float rough=noise(wp.xz*42.);float grime=noise(wp.xz*3.7);color*=.62+.26*rough+.30*grime;float moss=smoothstep(.66,.9,noise(wp.xz*6.));color=mix(color,vec3(.12,.16,.115),moss*.30);}if(K>10.5&&K<11.5){float plaster=noise(wp.xz*12.+wp.y*vec2(15.,7.));float stain=noise(wp.xz*1.8+wp.y*vec2(2.,.33));color*=.65+.22*plaster+.28*stain;}if(K>11.5&&K<12.5){color*=.68+.25*noise(wp.xz*19.+wp.y*10.)+.24*noise(wp.xz*3.);}if(K>13.5&&K<14.5){
+ color=mix(color,color*vec3(.61,.65,.68),damp*.62);color*=1.-crack*.29*road*(1.-smoothstep(6.,15.,dist));}else if(K>.5&&K<1.5){float vein=sin(T.x*22.)*.045;color*=.72+T.y*.46+vein;}if(K>3.5&&K<4.5){float grit=noise(vec2(wp.x*46.+wp.z*41.,wp.y*58.));float stain=noise(vec2(wp.x*19.+wp.z*17.,wp.y*.52));float damp=1.-.38*exp(-wp.y*.8);color*=damp*(.70+.36*stain+.24*grit);color*=.75+.25*abs(dot(normal,normalize(vec3(-.7,.2,.7))));}if(K>6.5&&K<7.5){float ribs=.55+.45*sin((wp.x+wp.z)*95.);float rust=noise(wp.xz*7.+wp.y*3.)*.6+noise(vec2(wp.y*45.,(wp.x+wp.z)*32.))*.4;color=mix(vec3(.18,.19,.18),vec3(.34,.12,.055),smoothstep(.25,.7,rust))*(.65+.35*ribs);}if(K>5.5&&K<6.5){vec2 q=vec2(wp.z,wp.x*2.+wp.y);float soil=noise(q*9.)*.55+noise(q*48.)*.45;float moss=smoothstep(.58,.76,noise(q*5.));float grit=step(.82,noise(q*90.));color=mix(vec3(.13,.105,.075),vec3(.29,.25,.19),soil);color=mix(color,vec3(.13,.19,.085),moss*.65);color+=grit*.085;}if(K>4.5&&K<5.5){float ripple=noise(wp.xz*vec2(5.,14.));float sheen=pow(1.-abs(normalize(d).y),3.);color=mix(vec3(.105,.105,.075),vec3(.19,.23,.25),sheen*.42+ripple*.20);}if(K>8.5&&K<9.5){color=ksSugi(color,normal,wp,dist);}if(K>9.5&&K<10.5){float rough=noise(wp.xz*42.);float grime=noise(wp.xz*3.7);color*=.62+.26*rough+.30*grime;float moss=smoothstep(.66,.9,noise(wp.xz*6.));color=mix(color,vec3(.12,.16,.115),moss*.30);vec2 tile=fract(wp.xz*vec2(3.9,4.7));color*=.69+.34*sin(tile.x*3.14159)+.12*smoothstep(.02,.12,tile.y);}if(K>10.5&&K<11.5){float plaster=noise(wp.xz*12.+wp.y*vec2(15.,7.));float stain=noise(wp.xz*1.8+wp.y*vec2(2.,.33));vec2 limeUV=ksWallUV(wp,normal);
+ color*=.59+.22*plaster+.28*stain;
+ color*=clamp(ksTile(vec2(0.,1.),limeUV*.47,vec3(.56,.52,.47),dist)*1.95,vec3(.48),vec3(1.34));}if(K>11.5&&K<12.5){color*=.68+.25*noise(wp.xz*19.+wp.y*10.)+.24*noise(wp.xz*3.);}if(K>13.5&&K<14.5){
  vec2 q=wp.xz;float strip=floor(q.x*3.1);
  float warp=q.x+noise(q*vec2(6.,.75))*.025;
  float grain=noise(vec2(warp*140.,q.y*2.7));
@@ -187,6 +189,11 @@ if(K>44.5&&K<45.5){
   lit=mix(vec3(.009,.006,.009),vec3(.14,.077,.067),smoke*strand);
  }
  if(ground&&!(ksFarm>.5&&(K<.5||abs(K-6.)<.45))){float glint=pow(max(0.,dot(normal,-normalize(d))),7.);lit+=vec3(.055,.060,.065)*l*glint*ksReflection;}
+ if(abs(K-51.)<.45){
+  float beam51=torch*smoothstep(.68,.964,dot(normalize(d),forward))/(1.+dist*dist*.115);
+  float face51=abs(dot(normal,normalize(d)));
+  lit=color*(.168+beam51*(.68+1.62*face51))+vec3(.055,.048,.045)*beam51*pow(face51,10.);
+ }
  float farDist=max(0.,dist-(K>=29.5?13.:24.));float groundMist=exp(-max(0.,wp.y)*.065);float haze=noise(wp.xz*.028)*.35+.83;float fog=1.-exp(-farDist*(.008+.008*groundMist)*haze);vec3 sceneFog=mix(vec3(.047,.066,.086),vec3(.077,.025,.031),skyAnger);vec3 result=mix(lit,sceneFog,min(fog,.96));if(K>8.5&&K<12.5){result=mix(sceneFog*.94,result,houseReveal);}
  if(ksFarm>.5){
   vec3 night=ksRoadHorizon(skyAnger);

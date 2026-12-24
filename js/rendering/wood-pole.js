@@ -5,7 +5,11 @@ vec3 ksSugi(vec3 color,vec3 n,vec3 p,float dist){
  vec2 q=abs(n.y)>.65?p.xz:ksWallUV(p,n);
  // Exposed ends of beams, rails and the narrow diagonal shadows under the eaves.
  if(abs(n.y)<.55&&(abs(p.y-1.5)<.062||abs(p.y-2.84)<.09||abs(p.y-3.10)<.07))q=q.yx;
- return ksTimber(color,q,dist,.29);
+ float rain=noise(q*vec2(16.,.51))*.6+noise(q*vec2(54.,2.2))*.4;
+ float damp=(1.-smoothstep(.12,1.1,p.y))*smoothstep(.26,.69,rain);
+ float split=smoothstep(.76,.88,noise(q*vec2(104.,1.72)))*smoothstep(.36,.6,rain);
+ vec3 cedar=ksTimber(color,q,dist,.29);
+ return mix(cedar,cedar*vec3(.39,.55,.44),damp)*(.87+.24*rain-.54*split);
 }
 vec3 ksPoleColor(vec3 color,vec3 n,vec3 p,float k,float dist){
  if(abs(k-48.)<.45){
