@@ -23,7 +23,7 @@ vec3 ksWetClay(vec3 n,vec3 d,float dist,float k,float lamp,float shadow,float an
  // Film fills the clod relief in wet spots; tiny water ripples are not
  // geometry changes and are limited to isolated wheel-rut puddles.
  vec3 bump=normalize(n+micro);
- vec3 level=normalize(vec3(.027*sin(q.z*21.+q.x*8.),1.,.025*cos(q.z*13.-q.x*18.)));
+ vec3 level=normalize(vec3(.027*sin(q.y*21.+q.x*8.),1.,.025*cos(q.y*13.-q.x*18.)));
  n=normalize(mix(bump,level,pool*.86));
  float rough=mix(.78,.37,wet);rough=mix(rough,.19,pool*.86);
  float facing=max(.015,dot(v,n)),fresnel=.02+.20*pow(1.-facing,4.);
