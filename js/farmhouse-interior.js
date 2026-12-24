@@ -1,7 +1,7 @@
 import {groundX,GROUND_SCALE,STAIRS_1,STAIRS_2,ARCHIVE_DESK,UPSTAIRS_CLOSET,CLOSET_WANDERER} from "./interior-layout.js?v=20261217-yard13";
 import {buildArchitecture} from "./interior-architecture.js?v=20261224-v7";
 import {buildDebris} from "./interior-debris.js?v=20261217-decay6";
-import {buildFurnishings} from "./interior-furnishings.js?v=20261217-interior3";
+import {buildFurnishings} from "./interior-furnishings.js?v=20261224-v8";
 // Two-storey farmhouse: central corridor on ground floor, full-width archive upstairs.
 // Geometry and event triggers are separate modules. Scene coordinates: floor 1 x ~0, floor 2 x ~20.
 export const dependencies=['renderer','terrain'];

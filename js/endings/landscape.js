@@ -4,7 +4,7 @@ import {NORTH_TRAP,FIELD_TRAP,FIELD_MEET,pathCenter,smooth,landscapeFor,activeRi
 import {createRiftVisual} from './rift-visual.js?v=20261218-rift3';
 // Small, lazy-built scene meshes. The existing renderer owns the GPU program.
 // No original terrain or room buffers are mutated.
-export const dependencies=['renderer','terrain','farmhouse-interior'];
+export const dependencies=['wanderer','renderer','terrain','farmhouse-interior'];
 export function init(ctx){
  const R=ctx.renderer,{gl,program,c}=R,U=ctx.terrain.U,cache=new Map(),sprites=createEndingSprites(R),riftVisual=createRiftVisual(R);let guideZ=null,guideGait=0;
  const dirt=[.22,.18,.13],wood=[.23,.17,.11],stone=[.37,.39,.36], grass=[.16,.24,.12];
@@ -263,6 +263,7 @@ export function init(ctx){
   const actors=journey?.kind==='north'&&journey.encroach>0?m.actors.map((o,i)=>encroachedScarecrow(journey,o,i)):m.actors;
   // Draw the near companion last (shader anchor is used by scene regression tests).
   const visibleActors=day?actors.map((o,i)=>o.type.startsWith('villager-withered')?{...o,h:o.h*(1+.022*Math.sin(tick*2.4+i*1.7))}:o):actors;
+  if(enemy.length&&ctx.wanderer.drawVisitor(enemy[0],{px:P.px,pz:P.pz,yaw,pitch,lamp:P.lamp},eyeY))enemy.length=0;
   sprites.draw(visibleActors.concat(enemy,guide,companion),P,{yaw,pitch,eyeY,day});
  }
  return Object.freeze({draw});

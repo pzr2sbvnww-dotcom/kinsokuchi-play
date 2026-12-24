@@ -65,6 +65,20 @@ export function packHairDirections(mesh){
  }
  return {directions,head,count};
 }
+// Surface-only deformation. Pelvis and planted feet never change position.
+export function shiver(out,t,gain){
+ const beat=t*2.53+.81*Math.sin(t*1.22),catchBreath=Math.max(0,Math.sin(beat))**12;
+ const arc=gain*(.072*Math.sin(beat)+.046*Math.sin(t*4.23+.5)+.12*catchBreath);
+ const recoil=gain*(.036*Math.cos(beat-.6)-.14*catchBreath);
+ for(let i=0;i<out.length;i+=6){
+  const h=Math.max(0,Math.min(1,(out[i+1]-.82)/.95));
+  if(!h)continue;
+  const a=h*h,b=a*h;
+  out[i]+=arc*a;out[i+2]+=recoil*b;
+  out[i+4]-=(2*arc*h*out[i+3]+3*recoil*a*out[i+5])/.95;
+ }
+ return out;
+}
 export function createBlenderWanderer(renderer){
  const {gl,shader}=renderer;
  if(typeof gl.getParameter(gl.MAX_VERTEX_ATTRIBS)!=='number'||typeof gl.drawElements!=='function')return null;
@@ -148,6 +162,10 @@ void main(){
   vec3 shine=(vec3(.028,.022,.017)*broad+vec3(.095,.087,.076)*tight*film)*radial*fall;
   lit=diffuse+shine;
  }
+ float bruise=sin(R.x*31.+R.z*18.+warp)*sin(R.y*48.+R.z*9.);
+ if(skin>.5)lit*=mix(vec3(.91,.98,.94),vec3(.54,.41,.48),smoothstep(.37,.94,bruise)*details);
+ if(cloth>.5)lit*=mix(vec3(.92,.89,.84),vec3(.56,.25,.19),smoothstep(.32,.76,bruise+.13*grain));
+ if(hair>.5)lit+=.018*fall*fibreTex.r*pow(nl,7.);
  vec3 rgb=pow(max(vec3(0.),lit/(1.+lit*.45)),vec3(.4545));
  float fog=ksRoadFog(dist,W.y);gl_FragColor=vec4(mix(rgb,ksRoadHorizon(red*.38),fog)*blenderSkin,1.);
 
@@ -175,8 +193,8 @@ void main(){
  function prepare(mode,phase){
   // Bounded CPU skinning; cached between shadow and main draw.
   const step=mode===1?0:Math.floor(skinPhase(mode,phase)*(renderer.quality.level===0?24:48));
-  const sway=mode===2?getTuning().sway:1;const k=mode+':'+step+':'+sway;gl.bindBuffer(gl.ARRAY_BUFFER,buf);
-  if(lastKey!==k){skinWanderer(mesh,mode,phase,out,matrices,sway);gl.bufferData(gl.ARRAY_BUFFER,out,gl.DYNAMIC_DRAW);lastKey=k}
+  const sway=getTuning().sway,tick=Math.floor(performance.now()*.024);const k=mode+':'+step+':'+sway+':'+tick;gl.bindBuffer(gl.ARRAY_BUFFER,buf);
+  if(lastKey!==k){skinWanderer(mesh,mode,phase,out,matrices,sway);shiver(out,tick/24,sway);gl.bufferData(gl.ARRAY_BUFFER,out,gl.DYNAMIC_DRAW);lastKey=k}
   return {buf,count:mesh.ni,stride:24,indexBuf};
  }
  function draw({x,z,heading,mode,phase,player,eye,red}){

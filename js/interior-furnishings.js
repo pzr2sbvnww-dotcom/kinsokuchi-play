@@ -214,4 +214,26 @@ export function buildFurnishings({cub,quad,tri}){
   lathe(F,0,2.44,0,[[.055,0],[.205,.10],[.17,.18],[.055,.23]],paper,M.paper,8);
   F.B(0,2.35,0,.035,.09,.035,edge,M.wood);
  }
+ // Torn calendar leaves and water-darkened backing boards.
+ for(const [x,z,w] of [[-2.02,5.787,.38],[3.11,2.825,.45],[21.11,9.431,.62]]){
+  const F=frame(x,z);
+  F.B(0,1.23,0,w,.69,.018,deep);
+  F.B(0,1.90,-.02,w+.05,.04,.045,bronze,M.metal);
+  for(let i=0;i<9;i++){
+   const a=w*(i/9-.5),b=a+w/9;
+   F.Q([a,1.89,-.012],[b,1.89,-.012],[b,1.37+.094*Math.sin(i+1),-.047],[a,1.37+.094*Math.sin(i),-.047],i===4?ceramic:white,M.page);
+  }
+  for(let i=0;i<6;i++)F.B(0,1.57+i*.041,-.035,w*.73,.006,.002,finish,M.paper);
+ }
+ // Old oil bottles and a chipped stack of bowls.
+ const counter=frame(4.18,4.42,1);
+ for(let i=0;i<3;i++)lathe(counter,-1.06+i*.18,.956,.19,[[.064,0],[.064,.2+i*.03],[.026,.25+i*.03],[.026,.33+i*.03],[0,.33+i*.03]],i===1?bronze:[.14,.19,.12],M.glass,8);
+ for(let i=0;i<4;i++)bowl(counter,.91,.956+i*.039,.09,ceramic,.122);
+ // Ragged quilt seam and a trail of oxidized drops across the folded cloth.
+ const quilt=frame(3.28,6.58);
+ for(let i=0;i<19;i++){
+  const x=-.52+i*.052,z=.12+.1*Math.sin(i*.7);
+  disc(quilt,x,.321,z,.012+.034*Math.sin(i*3.7)**2,.002,[.16,.033,.019],M.cloth,6,1,.6);
+  quilt.T([x,.32,.43],[x+.045,.32,.43],[x+.031,.21+.07*Math.cos(i),.465],ceramic,M.cloth);
+ }
 }

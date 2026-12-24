@@ -1,6 +1,6 @@
 // Feature owns its private state. Only the API below is shared.
 import {createWandererModel} from "./rendering/wanderer-model.js";
-import {createBlenderWanderer} from "./rendering/wanderer-skin.js?v=20261224-v6";
+import {createBlenderWanderer} from "./rendering/wanderer-skin.js?v=20261224-v8";
 export const dependencies = ["audio-system","dom","player-state","renderer","shed-event","shed-geometry","story"];
 // The observer sees the back when the actor travels away, not a front-facing
 // billboard sliding backwards. A stationary actor keeps its last movement direction.
@@ -35,6 +35,11 @@ const legacyModel=createWandererModel(ctx.renderer);
 const blenderModel=createBlenderWanderer(ctx.renderer);
 const activeModel=()=>blenderModel?.ready?blenderModel:legacyModel;
 
+function drawVisitor(e,player,eyeY){
+ if(!blenderModel?.ready)return false;
+ blenderModel.draw({x:e.x,z:e.z,heading:e.heading,mode:e.pace>3?2:e.pace>0?0:1,phase:e.gait,player,eye:[player.px,eyeY,player.pz],red:ctx.story.red});
+ return true;
+}
 function shadowCaster(){
  const model=activeModel();
  const player=ctx["player-state"];
@@ -50,9 +55,9 @@ const peekFrame={t:ctx.renderer.gl.createTexture(),ready:false};const peekImage=
 const model=activeModel();
 const player=ctx['player-state'],rear=!peek&&mode!==1&&rearFacing(heading,player.px-ex,player.pz-ez),f=peek?peekFrame:rear?rearAtlas:frontAtlas;
 if(!f.ready&&(!blenderModel?.ready||peek))return;
-// Blender road model, preserving close-up portraits and indoor staging.
+// All live actors use the rig. Keep authored cut-in portraits.
 // All presets use the small rig when available; original atlas is the fallback.
-if(!peek&&!ctx["shed-event"].inside&&ctx.story.stage>=3&&ctx.story.stage<=4&&model&&(blenderModel?.ready||(frontAtlas.ready&&rearAtlas.ready))){
+if(!peek&&model&&(blenderModel?.ready||(frontAtlas.ready&&rearAtlas.ready))){
  const d=Math.hypot(player.px-ex,player.pz-ez);
  if(d<29&&(player.lamp||d<10)){
  const angle=heading?Math.atan2(heading.x,heading.z):Math.atan2(player.px-ex,player.pz-ez);
@@ -70,6 +75,7 @@ return Object.freeze({
     get captureTesting(){return captureTesting;},
     set captureTesting(value){captureTesting=value;},
     get captureTime(){return captureTime;},
+    get drawVisitor(){return drawVisitor;},
     get drawEnemy(){return drawEnemy;},
     get endGame(){return endGame;},
     get ex(){return ex;},
