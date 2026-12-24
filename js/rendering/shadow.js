@@ -59,7 +59,7 @@ export function createShadow(gl,shader,program){
    // Unrelated previous attributes can reference smaller buffers on WebGL1.
    const max=gl.getParameter(gl.MAX_VERTEX_ATTRIBS);for(let i=0;i<max;i++)gl.disableVertexAttribArray(i);
    gl.enableVertexAttribArray(loc.p);
-   for(const {buf,start=0,count,stride=48,origin=[0,0,0],heading=0} of casters){gl.uniform3f(loc.origin,...origin);gl.uniform1f(loc.heading,heading);gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.vertexAttribPointer(loc.p,3,gl.FLOAT,false,stride,0);gl.drawArrays(gl.TRIANGLES,start,count);}
+   for(const {buf,start=0,count,stride=48,indexBuf=null,origin=[0,0,0],heading=0} of casters){gl.uniform3f(loc.origin,...origin);gl.uniform1f(loc.heading,heading);gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.vertexAttribPointer(loc.p,3,gl.FLOAT,false,stride,0);if(indexBuf){gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,indexBuf);gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_SHORT,0);}else gl.drawArrays(gl.TRIANGLES,start,count);}
    gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,w,h);gl.clearColor(.018,.030,.064,1);
    gl.useProgram(program);gl.activeTexture(gl.TEXTURE7);gl.bindTexture(gl.TEXTURE_2D,tex);gl.uniform1i(uniform.ksShadowMap,7);
    gl.uniform1f(uniform.ksShadowEnabled,1);gl.uniform1f(uniform.ksShadowTexel,1/size);gl.uniform3f(uniform.ksRight,...right);gl.uniform3f(uniform.ksUp,...up);gl.activeTexture(gl.TEXTURE0);

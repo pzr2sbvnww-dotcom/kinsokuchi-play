@@ -1,0 +1,105 @@
+// Blender master, indexed vertex buffers and CPU skinning for WebGL 1.
+// Nothing in this module owns actor movement, AI, collisions, or game events.
+export function parseWanderer(buffer){
+ const h=new Uint32Array(buffer,0,8),[magic,n,ni,nb,nf,idle,walk,run]=h;
+ if(magic!==0x3157534b||n<1000||n>65535||ni%3||ni>400000||nb>255||nf!==idle+walk+run)throw Error('invalid wanderer skin header');
+ let off=32;const read=(Type,len)=>{const x=new Type(buffer,off,len);off+=x.byteLength;return x;};
+ const pos=read(Float32Array,n*3),norm=read(Float32Array,n*3),color=read(Uint8Array,n*4),joints=read(Uint8Array,n*4),weights=read(Uint8Array,n*4),indices=read(Uint16Array,ni);
+ off=(off+3)&~3;const frames=read(Float32Array,nf*nb*12);
+ if(off!==buffer.byteLength||indices.some(i=>i>=n)||joints.some(i=>i>=nb))throw Error('invalid wanderer mesh indices/length');
+ return {n,ni,nb,nf,idle,walk,run,pos,norm,color,joints,weights,indices,frames};
+}
+// Match the distance traveled per authored 1.05s walk/0.6s pursuit
+// cycle to the *unchanged* game phase rates (5,14,16 radians-like units/sec).
+export function skinPhase(mode,phase){
+ if(mode===1)return 0.12;
+ const t=phase*(mode===2?.173:.189);return t-Math.floor(t);
+}
+export function skinWanderer(mesh,mode,phase,out=new Float32Array(mesh.n*6),matrices=new Float32Array(mesh.nb*12)){
+ const {n,nb,pos,norm,joints,weights,frames,idle,walk,run}=mesh;
+ const offset=mode===2?idle+walk:mode===1?0:idle,len=mode===2?run:mode===1?idle:walk;
+ const f=skinPhase(mode,phase)*(len-1),a=Math.floor(f),t=f-a,start=(offset+a)*nb*12,next=(offset+Math.min(len-1,a+1))*nb*12;
+ for(let i=0;i<matrices.length;i++)matrices[i]=frames[start+i]*(1-t)+frames[next+i]*t;
+ for(let v=0,pi=0,wi=0,oi=0;v<n;v++,pi+=3,wi+=4,oi+=6){
+  const x=pos[pi],y=pos[pi+1],z=pos[pi+2],nx=norm[pi],ny=norm[pi+1],nz=norm[pi+2];
+  let px=0,py=0,pz=0,dx=0,dy=0,dz=0;
+  for(let j=0;j<4;j++){
+   const w=weights[wi+j]/255;if(!w)continue;const k=joints[wi+j]*12,m=matrices;
+   const a=m[k],b=m[k+1],c=m[k+2],d=m[k+4],e=m[k+5],f=m[k+6],g=m[k+8],h=m[k+9],i=m[k+10];
+   px+=(a*x+b*y+c*z+m[k+3])*w;py+=(d*x+e*y+f*z+m[k+7])*w;pz+=(g*x+h*y+i*z+m[k+11])*w;
+   dx+=(a*nx+b*ny+c*nz)*w;dy+=(d*nx+e*ny+f*nz)*w;dz+=(g*nx+h*ny+i*nz)*w;
+  }
+  const l=1/(Math.hypot(dx,dy,dz)||1);
+  // Blender Z-up, -Y forward -> game Y-up, +Z forward.
+  out[oi]=px;out[oi+1]=pz;out[oi+2]=-py;out[oi+3]=dx*l;out[oi+4]=dz*l;out[oi+5]=-dy*l;
+ }
+ return out;
+}
+export function createBlenderWanderer(renderer){
+ const {gl,shader}=renderer;
+ if(typeof gl.getParameter(gl.MAX_VERTEX_ATTRIBS)!=='number'||typeof gl.drawElements!=='function')return null;
+ let ready=false,mesh,buf,staticBuf,indexBuf,out,matrices,p,attrs={},u={},lastKey='';
+ try{
+ p=gl.createProgram();
+ gl.attachShader(p,shader(gl.VERTEX_SHADER,`
+attribute vec3 p,n,rest;attribute vec4 colorStyle;uniform vec3 eye,origin;uniform float yaw,pitch,aspect,heading;
+varying vec3 N,W,R;varying vec4 C;
+void main(){float c=cos(heading),s=sin(heading);vec3 w=origin+vec3(p.x*c+p.z*s,p.y,-p.x*s+p.z*c);N=vec3(n.x*c+n.z*s,n.y,-n.x*s+n.z*c);W=w;R=rest;C=colorStyle;vec3 d=w-eye;float cs=cos(yaw),sn=sin(yaw),cp=cos(pitch),sp=sin(pitch);vec3 v=vec3(d.x*cs-d.z*sn,d.y,d.x*sn+d.z*cs);v=vec3(v.x,v.y*cp-v.z*sp,v.z*cp+v.y*sp);gl_Position=vec4(v.x*1.28/aspect,v.y*1.28,1.0002*v.z-.12,v.z);}
+`));
+ gl.attachShader(p,shader(gl.FRAGMENT_SHADER,`
+precision mediump float;
+varying vec3 N,W,R;varying vec4 C;uniform vec3 eye,forward;uniform float lamp,red,blenderSkin;
+void main(){
+ vec3 d=W-eye,n=normalize(N),v=-normalize(d);float dist=length(d);
+ float mat=C.a*255.,skin=1.-step(.5,mat),hair=step(3.5,mat)*(1.-step(4.5,mat)),ey=step(4.5,mat)*(1.-step(5.5,mat)),cloth=step(.5,mat)*(1.-step(3.5,mat));
+ if(dot(n,v)<0.)n=-n;
+ float details=1.-smoothstep(3.,9.,dist),grain=sin(R.x*430.+R.y*49.)*sin(R.z*460.-R.y*37.),pores=sin(R.x*780.+R.y*815.)*sin(R.z*710.+R.y*103.);
+ vec3 base=pow(max(C.rgb,vec3(.003)),vec3(2.2));base*=1.+details*(cloth*grain*.13+skin*pores*.065);
+ float rough=mix(.87,.61,skin);rough=mix(rough,.71,hair);rough=mix(rough,.22,ey);rough=mix(rough,.51,step(7.5,mat));
+ vec3 tangent=normalize(cross(abs(n.y)>.95?vec3(1.,0.,0.):vec3(0.,1.,0.),n));n=normalize(n+tangent*details*(cloth*grain*.067+skin*pores*.025));
+ float cone=smoothstep(.78,.965,dot(normalize(d),forward)),fall=lamp*cone/(1.+dist*dist*.045);
+ float nl=max(0.,dot(n,v)),moon=max(0.,dot(n,normalize(vec3(-.45,.82,.25))));
+ float a2=pow(rough,4.),den=nl*nl*(a2-1.)+1.,spec=.04*a2/(3.14159*max(.0005,den*den))*nl*.19;
+ vec3 amb=mix(vec3(.15,.21,.30),vec3(.22,.10,.10),red);
+ vec3 lit=base*(amb*(.48+moon*.52)+vec3(1.8,1.55,1.23)*fall*(.19+.81*nl))+spec*fall+vec3(.022,.009,.005)*skin*fall*nl*(1.-nl);
+ // The black eyeballs stay black, but show a restrained specular glint.
+ vec3 rgb=pow(max(vec3(0.),lit/(1.+lit*.45)),vec3(.4545));
+ float fog=1.-exp(-max(0.,dist-20.)*.021);
+ gl_FragColor=vec4(mix(rgb,mix(vec3(.047,.066,.086),vec3(.077,.025,.031),red),fog)*blenderSkin,1.);
+}
+`));gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));
+ for(const n of ['p','n','rest','colorStyle'])attrs[n]=gl.getAttribLocation(p,n);
+ for(const n of ['eye','origin','yaw','pitch','aspect','heading','forward','lamp','red','blenderSkin'])u[n]=gl.getUniformLocation(p,n);
+ fetch(new URL('./assets/wanderer-v3.ksw',import.meta.url)).then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.arrayBuffer()}).then(buffer=>{
+  mesh=parseWanderer(buffer);out=new Float32Array(mesh.n*6);matrices=new Float32Array(mesh.nb*12);
+  buf=gl.createBuffer();staticBuf=gl.createBuffer();indexBuf=gl.createBuffer();
+  // Rest-space coordinates + color and material kind; only posed p/n update.
+  const raw=new ArrayBuffer(mesh.n*16),dv=new DataView(raw);
+  for(let i=0;i<mesh.n;i++){for(let k=0;k<3;k++)dv.setFloat32(i*16+k*4,mesh.pos[i*3+k],true);for(let k=0;k<4;k++)dv.setUint8(i*16+12+k,mesh.color[i*4+k]);}
+  gl.bindBuffer(gl.ARRAY_BUFFER,staticBuf);gl.bufferData(gl.ARRAY_BUFFER,new Uint8Array(raw),gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,indexBuf);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,mesh.indices,gl.STATIC_DRAW);
+  ready=true;
+ }).catch(e=>console.warn('Blender model unavailable; retaining existing wanderer',e));
+ }catch(e){console.warn('Blender skin renderer unavailable',e);return null;}
+ function prepare(mode,phase){
+  // Bounded CPU skinning; cached between shadow and main draw.
+  const step=mode===1?0:Math.floor(skinPhase(mode,phase)*(renderer.quality.level===0?24:48));
+  const k=mode+':'+step;gl.bindBuffer(gl.ARRAY_BUFFER,buf);
+  if(lastKey!==k){skinWanderer(mesh,mode,phase,out,matrices);gl.bufferData(gl.ARRAY_BUFFER,out,gl.DYNAMIC_DRAW);lastKey=k}
+  return {buf,count:mesh.ni,stride:24,indexBuf};
+ }
+ function draw({x,z,heading,mode,phase,player,eye,red}){
+  prepare(mode,phase);gl.useProgram(p);
+  for(let i=0;i<gl.getParameter(gl.MAX_VERTEX_ATTRIBS);i++)gl.disableVertexAttribArray(i);
+  gl.bindBuffer(gl.ARRAY_BUFFER,buf);for(const [a,offset] of [['p',0],['n',12]]){gl.enableVertexAttribArray(attrs[a]);gl.vertexAttribPointer(attrs[a],3,gl.FLOAT,false,24,offset);}
+  gl.bindBuffer(gl.ARRAY_BUFFER,staticBuf);
+  gl.enableVertexAttribArray(attrs.rest);gl.vertexAttribPointer(attrs.rest,3,gl.FLOAT,false,16,0);
+  gl.enableVertexAttribArray(attrs.colorStyle);gl.vertexAttribPointer(attrs.colorStyle,4,gl.UNSIGNED_BYTE,true,16,12);
+  gl.uniform3f(u.eye,...eye);gl.uniform3f(u.origin,x,0,z);gl.uniform1f(u.heading,heading);
+  gl.uniform1f(u.yaw,player.yaw);gl.uniform1f(u.pitch,player.pitch);gl.uniform1f(u.aspect,renderer.c.width/renderer.c.height);
+  gl.uniform3f(u.forward,Math.sin(player.yaw)*Math.cos(player.pitch),Math.sin(player.pitch),Math.cos(player.yaw)*Math.cos(player.pitch));
+  gl.uniform1f(u.lamp,player.lamp?1:0);gl.uniform1f(u.red,red);gl.uniform1f(u.blenderSkin,1);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,indexBuf);gl.drawElements(gl.TRIANGLES,mesh.ni,gl.UNSIGNED_SHORT,0);
+ }
+ return {get ready(){return ready},prepare,draw};
+}

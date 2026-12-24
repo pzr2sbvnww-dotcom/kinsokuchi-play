@@ -1,0 +1,39 @@
+name: Blender wanderer candidate WebGL
+on:
+  push:
+    branches: [wanderer-v3-check]
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare actual game media
+        run: |
+          curl --fail --location --retry 3 'https://github.com/user-attachments/files/36493185/kinsokuchi-pages-upload.zip' -o /tmp/game-media.zip
+          echo '37d2b634affaebc8d0fde8a20a6ddf5a65fea6ebcad75a01332116763adc00ed  /tmp/game-media.zip' | sha256sum -c -
+          python3 - <<'PY'
+          import pathlib,zipfile
+          with zipfile.ZipFile('/tmp/game-media.zip') as a:
+              for p in a.namelist():
+                  if p.endswith('/') or not (p.startswith('images/') or p.startswith('audio/') or p.endswith('.mp3')): continue
+                  path=pathlib.Path(p)
+                  if '..' in path.parts or path.exists(): continue
+                  path.parent.mkdir(parents=True,exist_ok=True);path.write_bytes(a.read(p))
+          p=pathlib.Path('js/main.js');p.write_text(p.read_text()+'\nwindow.__ksRegistry=registry;\n')
+          p=pathlib.Path('js/runtime.js');p.write_text(p.read_text().replace('ctx.wanderer.drawEnemy()', "ctx.wanderer.drawEnemy(false,'normal',window.__ksHeading||null)"))
+          PY
+      - name: Install Chromium
+        run: |
+          npm install --no-save --no-package-lock playwright@1.62.1
+          npx playwright install --with-deps chromium
+      - name: Verify candidate model and screenshots
+        run: |
+          python3 -m http.server 8762 > /tmp/ks-server.log 2>&1 &
+          node tools/wanderer-browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wanderer-v3
+          path: wanderer-results/
+          if-no-files-found: warn

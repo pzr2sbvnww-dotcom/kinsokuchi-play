@@ -1,7 +1,7 @@
 // Feature owns its private state. Only the API below is shared.
 import {materialGLSL} from "./rendering/materials.js";
 import {PRESETS,chooseQuality} from "./rendering/quality.js";
-import {createShadow,shadowGLSL} from "./rendering/shadow.js";
+import {createShadow,shadowGLSL} from "./rendering/shadow.js?v=20261224-v3";
 export const dependencies = ["dom"];
 export function init(ctx){
 const c=ctx.dom.$('c'),gl=c.getContext('webgl',{alpha:false,antialias:true});if(!gl){ctx.dom.$('status').textContent='WebGLが利用できません。Safariで開いてください。';throw Error('WebGL unavailable')}

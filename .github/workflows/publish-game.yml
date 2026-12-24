@@ -60,7 +60,7 @@ jobs:
           jsdir='js-'+version
           css='style-'+version+'.css'
           for src in pathlib.Path('js').rglob('*'):
-              if src.is_file() and src.suffix=='.js':
+              if src.is_file() and (src.suffix=='.js' or src.relative_to('js').as_posix()=='rendering/assets/wanderer-v3.ksw'):
                   dest=root/jsdir/src.relative_to('js')
                   dest.parent.mkdir(parents=True,exist_ok=True)
                   shutil.copyfile(src,dest)
@@ -85,6 +85,7 @@ jobs:
           (root/'index.html').write_text(html,encoding='utf-8')
           (root/'version.txt').write_text(os.environ['GITHUB_SHA']+'\n')
           assert (root/jsdir/'main.js').is_file()
+          assert (root/jsdir/'rendering/assets/wanderer-v3.ksw').is_file()
           assert (root/jsdir/'return-yard.js').is_file()
           print('Prepared', len(list(root.rglob('*'))), 'runtime items for', version)
           PY

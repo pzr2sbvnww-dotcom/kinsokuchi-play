@@ -1,5 +1,6 @@
 // Feature owns its private state. Only the API below is shared.
 import {createWandererModel} from "./rendering/wanderer-model.js";
+import {createBlenderWanderer} from "./rendering/wanderer-skin.js?v=20261224-v3";
 export const dependencies = ["audio-system","dom","player-state","renderer","shed-event","shed-geometry","story"];
 // The observer sees the back when the actor travels away, not a front-facing
 // billboard sliding backwards. A stationary actor keeps its last movement direction.
@@ -30,11 +31,14 @@ const ep=ctx.renderer.gl.createProgram();ctx.renderer.gl.attachShader(ep,ctx.ren
 function loadAtlas(src,cols,rows){const gl=ctx.renderer.gl,t=gl.createTexture(),im=new Image(),f={t,ready:false,cols,rows,w:0,h:0};im.onload=()=>{gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,im);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);f.w=im.naturalWidth||im.width;f.h=im.naturalHeight||im.height;f.ready=true};im.src=src;return f}
 const frontAtlas=loadAtlas('images/sprites-hd/front-blackeyes.webp',4,2);
 const rearAtlas=loadAtlas('images/wanderer-rear-walk.webp',8,1);
-const model=createWandererModel(ctx.renderer);
+const legacyModel=createWandererModel(ctx.renderer);
+const blenderModel=createBlenderWanderer(ctx.renderer);
+const activeModel=()=>blenderModel?.ready?blenderModel:legacyModel;
 
 function shadowCaster(){
+ const model=activeModel();
  const player=ctx["player-state"];
- if(!model||!frontAtlas.ready||!rearAtlas.ready||ctx.renderer.quality.level===0||ctx.story.stage<3||ctx.story.stage>4||ctx["shed-event"].inside||ctx["shed-event"].escaped||Math.hypot(player.px-ex,player.pz-ez)>31)return null;
+ if(!model||(!blenderModel?.ready&&(!frontAtlas.ready||!rearAtlas.ready))||ctx.renderer.quality.level===0||ctx.story.stage<3||ctx.story.stage>4||ctx["shed-event"].inside||ctx["shed-event"].escaped||Math.hypot(player.px-ex,player.pz-ez)>31)return null;
  return {...model.prepare(mode,phase),origin:[ex,0,ez],heading:Math.atan2(player.px-ex,player.pz-ez)};
 }
 function endGame(msg){ctx.dom.$('enterShed').style.display='none';finished=true;ctx.dom.$('pause').click();ctx.dom.$('status').textContent=msg;ctx.dom.$('start').textContent='もう一度'}
@@ -43,11 +47,12 @@ function beginCapture(onComplete=null){if(captureTime>=0)return;captureComplete=
 function stepCapture(dt){captureTime+=dt;let t=captureTime,p=Math.min(1,t/.28),e=1-Math.pow(1-p,3),shake=Math.max(0,1-t)*Math.sin(t*85)*2;ctx["player-state"].yaw=captureYaw+Math.sin(t*65)*.045*Math.max(0,1-t);ctx["player-state"].pitch=capturePitch+Math.sin(t*53)*.035*Math.max(0,1-t);ctx.dom.$('grabL').style.transform='translateX('+(-110*(1-e)+shake)+'%)';ctx.dom.$('grabR').style.transform='translateX('+(110*(1-e)-shake)+'%)';ctx.dom.$('captureBlack').style.opacity=Math.max(0,Math.min(1,(t-.38)/.5));if(t>1&&t-dt<=1)ctx["shed-event"].soundHit(450,.65);if(t>1.6&&t-dt<=1.6)ctx["shed-event"].soundHit(320,.7);if(t>=3){captureTime=-1;ctx.dom.$('captureFX').style.display='none';const complete=captureComplete;captureComplete=null;if(complete)complete();else endGame('GAME OVER — もうひとりじゃない。')}}
 function updateEnemy(dt){let dx=ctx["player-state"].px-ex,dz=ctx["player-state"].pz-ez,d=Math.hypot(dx,dz);if(mode===0&&d<24){mode=1;wait=.8;ctx.dom.$('hud').textContent='……いた。'}if(mode===1){wait-=dt;if(wait<=0){mode=2;ctx["shed-event"].shedVisible=true;ctx.dom.$('hud').textContent='禁足地 · Ver. 0.95'}}if(mode!==1&&d>.01){let openingChase=ctx.story.stage===4&&!ctx["shed-geometry"].testMode&&!ctx["shed-event"].escaped;let v=(mode===2?(openingChase?5.1:4.5):1.15)*dt;ex+=dx/d*v;ez+=dz/d*v;phase+=dt*(mode===2?(openingChase?16:14):5)}if(d<.85)beginCapture();}
 const peekFrame={t:ctx.renderer.gl.createTexture(),ready:false};const peekImage=new Image();peekImage.onload=()=>{ctx.renderer.gl.bindTexture(ctx.renderer.gl.TEXTURE_2D,peekFrame.t);ctx.renderer.gl.texImage2D(ctx.renderer.gl.TEXTURE_2D,0,ctx.renderer.gl.RGBA,ctx.renderer.gl.RGBA,ctx.renderer.gl.UNSIGNED_BYTE,ksRoughPortrait(cutoutPeek(peekImage),900));for(let p of [ctx.renderer.gl.TEXTURE_MIN_FILTER,ctx.renderer.gl.TEXTURE_MAG_FILTER])ctx.renderer.gl.texParameteri(ctx.renderer.gl.TEXTURE_2D,p,ctx.renderer.gl.LINEAR);for(let p of [ctx.renderer.gl.TEXTURE_WRAP_S,ctx.renderer.gl.TEXTURE_WRAP_T])ctx.renderer.gl.texParameteri(ctx.renderer.gl.TEXTURE_2D,p,ctx.renderer.gl.CLAMP_TO_EDGE);peekFrame.ready=true};peekImage.src='images/peek-source.png';function drawEnemy(peek=false,visibility='normal',heading=null){
+const model=activeModel();
 const player=ctx['player-state'],rear=!peek&&mode!==1&&rearFacing(heading,player.px-ex,player.pz-ez),f=peek?peekFrame:rear?rearAtlas:frontAtlas;
-if(!f.ready)return;
-// Road-only 3D model, preserving the close-up portrait and indoor staging.
+if(!f.ready&&(!blenderModel?.ready||peek))return;
+// Blender road model, preserving close-up portraits and indoor staging.
 // All presets use the small rig when available; original atlas is the fallback.
-if(!peek&&!ctx["shed-event"].inside&&ctx.story.stage>=3&&ctx.story.stage<=4&&model&&frontAtlas.ready&&rearAtlas.ready){
+if(!peek&&!ctx["shed-event"].inside&&ctx.story.stage>=3&&ctx.story.stage<=4&&model&&(blenderModel?.ready||(frontAtlas.ready&&rearAtlas.ready))){
  const d=Math.hypot(player.px-ex,player.pz-ez);
  if(d<45&&(player.lamp||d<14)){
  const angle=heading?Math.atan2(heading.x,heading.z):Math.atan2(player.px-ex,player.pz-ez);
