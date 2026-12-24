@@ -1,5 +1,5 @@
 import {groundX,GROUND_SCALE,STAIRS_1,STAIRS_2,ARCHIVE_DESK,UPSTAIRS_CLOSET,CLOSET_WANDERER} from "./interior-layout.js?v=20261217-yard13";
-import {buildArchitecture} from "./interior-architecture.js?v=20261224-v6";
+import {buildArchitecture} from "./interior-architecture.js?v=20261224-v7";
 import {buildDebris} from "./interior-debris.js?v=20261217-decay6";
 import {buildFurnishings} from "./interior-furnishings.js?v=20261217-interior3";
 // Two-storey farmhouse: central corridor on ground floor, full-width archive upstairs.

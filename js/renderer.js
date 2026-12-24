@@ -1,3 +1,4 @@
+import {agedSurfacesGLSL} from "./rendering/aged-surfaces.js";
 import {tuningGLSL,TUNING_UNIFORMS,bindTuning} from "./rendering/stage-tuning.js";
 import {woodPoleGLSL} from "./rendering/wood-pole.js";
 // Feature owns its private state. Only the API below is shared.
@@ -15,6 +16,7 @@ const fs=`precision highp float;varying vec3 wp,N,C;varying vec2 T;varying float
 ${shadowGLSL}
 ${tuningGLSL}
 ${materialGLSL}
+${agedSurfacesGLSL}
 ${woodPoleGLSL}
 ${wetRoadGLSL}
 ${shedGLSL}
@@ -32,7 +34,7 @@ void main(){
  float join=1.-smoothstep(.006,.018,min(fract(q.y*.51+hash(vec2(strip,3.))),1.-fract(q.y*.51+hash(vec2(strip,3.)))));
  float wear=noise(q*2.1)*noise(q*7.5);
  float grime=smoothstep(.43,.74,noise(q*1.8)*.65+noise(q*5.2)*.35);
- color*=.62+.25*grain+.22*longGrain+.13*hash(vec2(strip,17.))+.12*wear;
+ color=ksTimber(color,q,dist,1./3.1)*(.71+.17*grain+.13*longGrain+.13*wear);
  color*=1.-max(seams*.48,join*.24);
  color=mix(color,color*vec3(.43,.50,.43),grime*.54);
 }if(K>14.5&&K<15.5){
@@ -50,16 +52,12 @@ void main(){
  color=mix(color,color*vec3(.40,.47,.35),min(.85,bloom*.65+mildew*.40+drip*.36));
  color=mix(color,color*vec3(.63,.52,.43),chipped*.55);
 }if(K>15.5&&K<16.5){
- vec2 q=wp.xz;float weave=.5+.5*sin(q.x*192.)*sin(q.y*135.);
- color*=.74+.18*weave+.22*noise(q*4.)-.11*noise(q*1.2);
+ vec2 q=wp.xz;
+ vec3 weave=ksTile(vec2(1.),q*vec2(.88,1.08),vec3(.55,.48,.31),dist);
+ color*=clamp(weave*vec3(1.58,1.78,2.14),vec3(.32),vec3(1.34))*(.69+.34*noise(q*2.1));
 }if(K>16.5&&K<17.5){
- vec2 q=abs(normal.y)>.5?wp.xz:vec2(abs(normal.x)>.5?wp.z:wp.x,wp.y);
- float warp=q.x+.028*noise(q*vec2(4.,.9))+.012*noise(q*vec2(11.,1.9));
- float grain=noise(vec2(warp*123.,q.y*3.1)),fiber=noise(vec2(warp*51.,q.y*.88));
- float ring=.5+.5*sin(warp*56.+noise(q*3.)*3.);
- float worn=noise(q*7.);
- color*=.61+.27*grain+.23*fiber+.15*ring+.13*worn;
- color*=1.-.24*smoothstep(.78,.95,noise(q*vec2(63.,1.7)));
+ vec2 q=abs(normal.y)>.55?wp.xz:ksWallUV(wp,normal);
+ color=ksTimber(color,q,dist,.245);
 }if(K>17.5&&K<18.5){
  vec2 q=vec2(abs(normal.x)>.5?wp.z:wp.x,wp.y);
  float paperGrain=noise(q*58.),stain=noise(q*5.);
@@ -112,11 +110,19 @@ if(K>=39.5&&K<43.5&&endingPropsReady>.5){
  vec4 tex=texture2D(endingProps,(tile+.003+.994*vec2(T.x,1.-T.y))/2.);
  if(tex.a<.66)discard;color=tex.rgb*(.75+.25*noise(wp.xz*.9));if(K<41.5){float gray=dot(color,vec3(.30,.59,.11));color=mix(color,vec3(gray),.24)*vec3(.61,.67,.54);}
 }
+if(K>13.5&&K<16.5)color=ksInteriorFinish(color,normal,wp,K,dist);
 if(K>47.5&&K<50.5)color=ksPoleColor(color,normal,wp,K,dist);
  bool ground=abs(normal.y)>.42&&(K<.5||abs(K-5.)<.45||abs(K-6.)<.45||abs(K-14.)<.45||abs(K-16.)<.45||abs(K-19.)<.45||(K>=29.5&&K<32.5)||abs(K-39.)<.45);
  if(ground&&!(ksFarm>.5&&(K<.5||abs(K-6.)<.45))){color=ksGroundTint(color);float micro=noise(wp.xz*vec2(24.,31.));color*=1.+(micro-.5)*.16*(ksRelief-1.);vec3 detail=vec3(noise(wp.xz*28.)-.5,0.,noise(wp.xz*31.+17.)-.5);normal=normalize(normal+detail*.20*(ksRelief-1.));}
  float cone=smoothstep(.78,.965,dot(normalize(d),forward));float scaledDist=ksReachDistance(dist);float l=torch*cone/(1.+scaledDist*scaledDist*.025);float moon=.57+.15*max(0.,dot(normal,normalize(vec3(-.5,.8,.2))));vec3 lit=color*(vec3(.62,.82,1.04)*moon+vec3(1.35,1.25,1.03)*l);if(ksFarm>.5&&((K<13.5&&abs(K-3.)>.45&&abs(K-8.)>.45)||(K>47.5&&K<50.5))){float vis=ksVisibility(d);
- if(K<.5||abs(K-6.)<.45)lit=ksWetClay(normal,d,dist,K,torch,vis,skyAnger);else lit=ksPhysical(color,normal,d,dist,K,torch,cone,vis,ksQuality,ksTime,skyAnger);}if(K>13.5&&K<24.5){
+ if(K<.5||abs(K-6.)<.45)lit=ksWetClay(normal,d,dist,K,torch,vis,skyAnger);else lit=ksPhysical(color,normal,d,dist,K,torch,cone,vis,ksQuality,ksTime,skyAnger);}if(K>8.5&&K<9.5&&ksFarm>.5){
+ // Charcoal absorbs most of the light. The dielectric BRDF otherwise
+ // overwhelms the darkest wood, flattening both grain and board tint.
+ float face=abs(dot(normal,normalize(d)));
+ float incident=ksRoadBeam(dot(normalize(d),forward),dist)*torch;
+ lit=color*(vec3(.103,.096,.10)+vec3(1.33,1.22,1.13)*sqrt(incident)*(.48+.52*face))+.095*lit;
+}
+if(K>13.5&&K<24.5){
  // Interior-only light grading: colder shadow, gentle warm torch, edge/height occlusion.
  float ambient=.26+.08*max(0.,dot(normal,normalize(vec3(-.4,.8,.25))));
  float ao=.78+.22*smoothstep(.0,.32,wp.y);
@@ -124,7 +130,19 @@ if(K>47.5&&K<50.5)color=ksPoleColor(color,normal,wp,K,dist);
  vec3 warm=vec3(1.22,1.115,.96);
  float tightCone=smoothstep(.945,.991,dot(normalize(d),forward));float shortReach=1./(1.+scaledDist*scaledDist*.40);float narrowTorch=torch*tightCone*shortReach;lit=color*(vec3(.72,.80,.84)*ambient*ao*recess*.30+warm*narrowTorch*.82);
  if((K>20.5&&K<22.5)||(K>23.5&&K<24.5))lit+=color*.12*pow(max(0.,dot(normal,-normalize(d))),4.)*l;
+ if(K<17.5){
+  float edge=abs(dot(normal,normalize(d)));
+  float vignette=.75+.25*smoothstep(.02,.52,min(abs(wp.y),abs(3.04-wp.y)));
+  lit*=vignette*(.92+.17*edge);
+  lit+=color*vec3(.64,.571,.492)*torch*smoothstep(.756,.961,dot(normalize(d),forward))/(1.+scaledDist*scaledDist*.185);
+  // Soft flashlight spill for hall landmarks; no ambient lift with lamp off.
+  lit+=color*vec3(.175,.163,.14)*torch*smoothstep(.51,.895,dot(normalize(d),forward))/(1.+scaledDist*scaledDist*.097);
+ }
 }if(K>2.5&&K<3.5)lit=mix(color,color*.06,red*step(.25,color.r));if(K>7.5&&K<8.5)lit=color;if(K>12.5&&K<13.5){float paper=.88+.12*noise(wp.xy*22.);lit=color*paper*mix(.40,.86,houseReveal);}if(K>25.5&&K<28.5)lit=ksShedLight(color,normal,d,dist,K,torch,ksFarm,skyAnger);if(K>=29.5&&K<47.5){lit+=color*(vec3(.26,.14,.115)*skyAnger+endingDay*.36+endingRoom*.28);if(K>38.5&&K<39.5)lit+=vec3(.38,.29,.22)*l*pow(noise(wp.xz*vec2(8.,19.)+endingTime*.4),4.);}
+if((K<.5&&ksFarm<.5)||(abs(K-30.)<.45&&abs(normal.y)>.7&&endingDay<.5&&endingRoom<.5)){
+ vec3 clay=ksWetClay(normal,d,dist,0.,torch,1.,skyAnger);
+ lit=mix(lit,clay,K<.5?.93:.78);
+}
 if(K>44.5&&K<45.5){
  // Gravitational whirlpool: continuous in world space, with jagged turbulent
  // event horizon, inward-moving filaments and locally warped asphalt.
@@ -238,7 +256,7 @@ const ksUniform={};for(const n of ['ksFarm','ksQuality','ksTime','ksShedTex','ks
 const shadow=createShadow(gl,shader,program);
 const shedMap=surfaceTexture(gl,new URL('./rendering/assets/shed-surfaces.png',import.meta.url).href,[117,111,102,175]);
 const shedNormal=surfaceTexture(gl,new URL('./rendering/assets/shed-normal.png',import.meta.url).href,[128,128,25,255]);
-const mudMap=surfaceTexture(gl,new URL('./rendering/assets/wet-clay.png',import.meta.url).href,[128,128,128,128],{repeat:true});
+const mudMap=surfaceTexture(gl,new URL('./rendering/assets/earth-cedar-v7.jpg',import.meta.url).href,[75,50,34,255]);
 function bindMud(){mudMap.bind(0);gl.uniform1i(ksUniform.ksMudTex,0);gl.uniform1f(ksUniform.ksMudReady,mudMap.ready?1:0);}
 function beginFrame({farm=false,time=0,eye=[0,0,0],yaw=0,pitch=0,lamp=false,casters=[],shedVisible=false}={}){
  roadNight=farm;gl.useProgram(program);bindTuning(gl,ksUniform);gl.uniform1f(ksUniform.ksFarm,farm?1:0);gl.uniform1f(ksUniform.ksQuality,PRESETS[qualityName].level);gl.uniform1f(ksUniform.ksTime,time);gl.uniform1f(ksUniform.ksShedVisible,shedVisible?1:0);

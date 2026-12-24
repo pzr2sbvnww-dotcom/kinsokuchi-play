@@ -5,9 +5,9 @@ export function revealAt(distance){const t=Math.max(0,Math.min(1,(37-distance)/2
 export function init(ctx){
  const {gl,program,quad,tri}=ctx.renderer;
  const box=ctx.terrain.box,mid=(FRONT+BACK)/2;
- const wood=[.115,.073,.045],beam=[.066,.043,.030],plaster=[.225,.235,.23],stone=[.19,.205,.205],tile=[.075,.095,.11];
- const door=[.089,.055,.036],doorGrain=[.132,.087,.053];
- const timberPalette=[[.079,.050,.032],[.115,.075,.046],[.143,.095,.058],[.092,.068,.048],[.123,.079,.046],[.070,.047,.035]];
+ const wood=[.088,.053,.033],beam=[.052,.032,.021],plaster=[.225,.235,.23],stone=[.19,.205,.205],tile=[.075,.095,.11];
+ const door=[.059,.035,.025];
+ const timberPalette=[[.050,.032,.025],[.083,.048,.034],[.119,.071,.039],[.072,.055,.045],[.106,.059,.032],[.049,.037,.029]];
  const boardColor=n=>timberPalette[((Math.floor(n*997)%6)+6)%6];
  const B=(x,y,z,w,h,d,c,k=9)=>box(x,y,z,w,h,d,c,k);
  ctx.renderer.arr=[];
