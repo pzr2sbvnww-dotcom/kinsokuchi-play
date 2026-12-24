@@ -27,20 +27,20 @@ jobs:
           node --input-type=commonjs <<'JS'
           const {chromium}=require('playwright'), assert=require('node:assert/strict');
           (async()=>{
-            let marker='';for(let i=0;i<36;i++){try{marker=(await (await fetch(process.env.GAME_URL+'version.txt?verify=40ef24a25f5b-'+i)).text()).trim();if(marker==='40ef24a25f5ba79e0cc81c6e1d9807d421fa4ba4')break}catch{}await new Promise(r=>setTimeout(r,10000))}assert.equal(marker,'40ef24a25f5ba79e0cc81c6e1d9807d421fa4ba4');
+            let marker='';for(let i=0;i<36;i++){try{marker=(await (await fetch(process.env.GAME_URL+'version.txt?verify=d12242d03d56-'+i)).text()).trim();if(marker==='d12242d03d566f9fc622ba497fd22d220903fc5d')break}catch{}await new Promise(r=>setTimeout(r,10000))}assert.equal(marker,'d12242d03d566f9fc622ba497fd22d220903fc5d');
             const browser=await chromium.launch({headless:true,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
             try{
               const errors=[],test=process.env.TEST_CASE;
               const context=await browser.newContext({viewport:{width:320,height:568},hasTouch:true});
               context.setDefaultTimeout(90000);context.setDefaultNavigationTimeout(90000);
-              let page;async function fresh(){if(page)await page.close();page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400&&!r.url().endsWith('favicon.ico'))errors.push(r.status()+' '+r.url())});await page.goto(process.env.GAME_URL+(test==='startup'?'?verify=skin-shed-40ef24a25f5b':'?dev=1&verify=skin-shed-40ef24a25f5b'),{waitUntil:'domcontentloaded'});await page.locator('#start').waitFor()}
+              let page;async function fresh(){if(page)await page.close();page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400&&!r.url().endsWith('favicon.ico'))errors.push(r.status()+' '+r.url())});await page.goto(process.env.GAME_URL+(test==='startup'?'?verify=v5-wet-road-d12242d03d56':'?dev=1&verify=v5-wet-road-d12242d03d56'),{waitUntil:'domcontentloaded'});await page.locator('#start').waitFor()}
               await context.addInitScript(()=>{
                 let q=[],t=0,i=0,render=true;
                 const p=WebGLRenderingContext.prototype,locations=new WeakMap(),oldLocation=p.getUniformLocation,oldUniform=p.uniform1f;
                 window.__reds=[];window.__angers=[];window.__endingMaterials={};window.__specialMaterials={45:0,46:0,47:0};
                 const oldBufferData=p.bufferData;p.bufferData=function(target,data,usage){if(data instanceof Float32Array&&data.length%12===0){for(let i=11;i<data.length;i+=12){let k=data[i];if(k===45||k===46||k===47)window.__specialMaterials[k]++}}return oldBufferData.call(this,target,data,usage)};
                 p.getUniformLocation=function(program,name){const loc=oldLocation.call(this,program,name);if(loc)locations.set(loc,name);return loc};
-                p.uniform1f=function(loc,value){if(loc&&locations.get(loc)==='red'){window.__reds.push(value);if(window.__reds.length>12)window.__reds.shift()}if(loc&&locations.get(loc)==='anger'){window.__angers.push(value);if(window.__angers.length>24)window.__angers.shift()}if(loc&&['photoReady','endingMaterialsReady','endingPropsReady','endingEyeReady','endingRiftReady','ksShedReady','ksSkinReady'].includes(locations.get(loc)))window.__endingMaterials[locations.get(loc)]=value;return oldUniform.call(this,loc,value)};
+                p.uniform1f=function(loc,value){if(loc&&locations.get(loc)==='red'){window.__reds.push(value);if(window.__reds.length>12)window.__reds.shift()}if(loc&&locations.get(loc)==='anger'){window.__angers.push(value);if(window.__angers.length>24)window.__angers.shift()}if(loc&&['photoReady','endingMaterialsReady','endingPropsReady','endingEyeReady','endingRiftReady','ksShedReady','ksSkinReady','ksHairReady','ksMudReady'].includes(locations.get(loc)))window.__endingMaterials[locations.get(loc)]=value;return oldUniform.call(this,loc,value)};
                 for(const name of ['drawArrays','drawElements','clear']){
                   const old=p[name];p[name]=function(...args){if(render)return old.apply(this,args)};
                 }
@@ -54,8 +54,8 @@ jobs:
               await fresh();assert.ok(await page.evaluate(()=>!!document.getElementById('c').getContext('webgl')));await frames(2);
               const checkpoint=async(id)=>{if(!await visible('#menu'))await click('#pause');await click('[data-checkpoint="'+id+'"]');await frames(3)};
               if(test==='startup'){
-                const expectedMaps={'skin-detail.png':'ebd3765a189d0d924c1e3299e396be15e950e7ecf663374d3e8b605ee75e26ea','shed-surfaces.png':'b4eeaafe26cf1ed8ab3d1c0e79a69e212a8dee2fb6b4d25ad91fdd0a5569e65c','shed-normal.png':'dffb396aa413ad7c65a36490a99512fef9d95b3582b729c06fc6974b67131d55','wanderer-v4.ksw':'daa6d83ed97661e0384800d8392b0193d7118ada2d0c7d4e6c184e89e36bc4d6'};
-                for(const [file,hash] of Object.entries(expectedMaps)){const response=await fetch(process.env.GAME_URL+'js-'+marker.slice(0,12)+'/rendering/assets/'+file);assert.equal(response.status,200);assert.equal(require('node:crypto').createHash('sha256').update(Buffer.from(await response.arrayBuffer())).digest('hex'),hash)}console.log('PASS live byte-identical V4 mesh and three texture maps');
+                const expectedMaps={'skin-detail.png':'ebd3765a189d0d924c1e3299e396be15e950e7ecf663374d3e8b605ee75e26ea','shed-surfaces.png':'b4eeaafe26cf1ed8ab3d1c0e79a69e212a8dee2fb6b4d25ad91fdd0a5569e65c','shed-normal.png':'dffb396aa413ad7c65a36490a99512fef9d95b3582b729c06fc6974b67131d55','wanderer-v5.ksw':'9cbcc6acee5c6d6ec083bcd4f9e7ea52fca77705fc1d9b7d503a1d2f60fdc847','hair-film.png':'1809b1ca9eaeed7f5d10c37441558fabbabe6118bd673ac99704bf86ddeeaffc','wet-clay.png':'3575374c68eda9a484ebfc2df3b503afa7f80eec6f3c9451bd8e27bbf9559539'};
+                for(const [file,hash] of Object.entries(expectedMaps)){const response=await fetch(process.env.GAME_URL+'js-'+marker.slice(0,12)+'/rendering/assets/'+file);assert.equal(response.status,200);assert.equal(require('node:crypto').createHash('sha256').update(Buffer.from(await response.arrayBuffer())).digest('hex'),hash)}console.log('PASS live byte-identical V5 mesh and five texture maps');
                 assert.equal(await $('#devCheckpoints').count(),0);assert.equal(await $('#graphicsQuality option').count(),3);await $('#graphicsQuality').selectOption('high');await frames(2);assert.equal(await $('#graphicsQuality').inputValue(),'high');await $('#graphicsQuality').selectOption('low');await frames(2);console.log('PASS low/medium/high quality menu and high-quality WebGL frame');
                 await $('#start').tap();assert.ok(await visible('#event'));await $('#playerName').fill('テスト');await click('#next');
                 for(let i=0;i<19;i++)await click('#next');
