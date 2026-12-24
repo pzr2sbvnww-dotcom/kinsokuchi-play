@@ -1,15 +1,15 @@
 // Low-profile, deterministic floor litter. Decorative only: never adds collision,
 // covers the stairwell or changes the diary locations. Ground floor uses plan X.
-import {blocked} from './interior-collision.js?v=20261217-yard13';
-import {groundX} from './interior-layout.js?v=20261217-yard13';
-import {M} from './interior-architecture.js?v=20261217-yard13';
+import {blocked} from './interior-collision.js?v=20261225-v9';
+import {groundX} from './interior-layout.js?v=20261225-v9';
+import {M} from './interior-architecture.js?v=20261225-v9';
 export function buildDebris({tri,quad}){
  let seed=341998;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
  // Distinct scattered clusters, including corridors, storage and kitchen.
  // [centre x,z, horizontal spread, depth spread, count, tatami height]
- const clusters=[[-.4,.65,.68,.8,11,0],[.42,2.65,.63,.9,14,0],[-.42,5.38,.60,.95,14,0],[.51,7.3,.51,.63,8,0],
-  [-2.2,1.4,.8,.9,13,0],[-2.00,4.35,.28,.55,8,.084],[2.65,4.35,.7,1.0,16,0],[2.1,7.1,.34,.7,9,.084],[2.68,1.55,.56,.7,10,0],
-  [17.2,1.65,.65,1.0,15,0],[19.5,2.8,.8,.95,17,0],[22.6,4.45,.85,1.0,16,0],[21.6,6.5,.75,.55,12,0],[23.2,2.1,.44,.7,12,0]];
+ const clusters=[[-.15,.65,.48,.85,12,0],[.08,3.59,.46,1.35,17,0],[1.52,2,.55,.55,10,0],
+ [-2.12,1.91,1.5,1.21,23,.08],[-2.72,5.43,1.25,1.24,19,.08],[2.48,5.44,1.43,1.12,22,0],
+ [18.92,1.1,2.45,1.27,32,.08],[20.21,3.35,3.22,.41,21,0],[20.12,5.33,3.42,1.06,23,.08]];
  const counts={paper:0,wood:0,waste:0};
  for(const [cx,cz,rx,rz,n,height] of clusters){
   const floor=cx>10?2:1;

@@ -1,11 +1,11 @@
-import {agedSurfacesGLSL} from "./rendering/aged-surfaces.js";
-import {tuningGLSL,TUNING_UNIFORMS,bindTuning} from "./rendering/stage-tuning.js";
+import {agedSurfacesGLSL} from "./rendering/aged-surfaces.js?v=20261225-v9";
+import {tuningGLSL,TUNING_UNIFORMS,bindTuning} from "./rendering/stage-tuning.js?v=20261225-v9";
 import {woodPoleGLSL} from "./rendering/wood-pole.js?v=20261224-v8";
 // Feature owns its private state. Only the API below is shared.
 import {surfaceTexture} from "./rendering/surface-texture.js";
 import {shedGLSL} from "./rendering/shed-light.js";
 import {wetRoadGLSL} from "./rendering/wet-road.js";
-import {materialGLSL} from "./rendering/materials.js";
+import {materialGLSL} from "./rendering/materials.js?v=20261225-v9";
 import {PRESETS,chooseQuality} from "./rendering/quality.js";
 import {createShadow,shadowGLSL} from "./rendering/shadow.js?v=20261224-v3";
 export const dependencies = ["dom"];
@@ -116,7 +116,7 @@ if(K>13.5&&K<16.5)color=ksInteriorFinish(color,normal,wp,K,dist);
 if(K>47.5&&K<50.5)color=ksPoleColor(color,normal,wp,K,dist);
  bool ground=abs(normal.y)>.42&&(K<.5||abs(K-5.)<.45||abs(K-6.)<.45||abs(K-14.)<.45||abs(K-16.)<.45||abs(K-19.)<.45||(K>=29.5&&K<32.5)||abs(K-39.)<.45);
  if(ground&&!(ksFarm>.5&&(K<.5||abs(K-6.)<.45))){color=ksGroundTint(color);float micro=noise(wp.xz*vec2(24.,31.));color*=1.+(micro-.5)*.16*(ksRelief-1.);vec3 detail=vec3(noise(wp.xz*28.)-.5,0.,noise(wp.xz*31.+17.)-.5);normal=normalize(normal+detail*.20*(ksRelief-1.));}
- float cone=smoothstep(.78,.965,dot(normalize(d),forward));float scaledDist=ksReachDistance(dist);float l=torch*cone/(1.+scaledDist*scaledDist*.025);float moon=.57+.15*max(0.,dot(normal,normalize(vec3(-.5,.8,.2))));vec3 lit=color*(vec3(.62,.82,1.04)*moon+vec3(1.35,1.25,1.03)*l);if(ksFarm>.5&&((K<13.5&&abs(K-3.)>.45&&abs(K-8.)>.45)||(K>47.5&&K<50.5))){float vis=ksVisibility(d);
+ float cone=smoothstep(.78,.965,ksFacing(dot(normalize(d),forward)));float scaledDist=ksReachDistance(dist);float l=torch*cone/(1.+scaledDist*scaledDist*.025);float moon=.57+.15*max(0.,dot(normal,normalize(vec3(-.5,.8,.2))));vec3 lit=color*(vec3(.62,.82,1.04)*moon+vec3(1.35,1.25,1.03)*l);if(ksFarm>.5&&((K<13.5&&abs(K-3.)>.45&&abs(K-8.)>.45)||(K>47.5&&K<50.5))){float vis=ksVisibility(d);
  if(K<.5||abs(K-6.)<.45)lit=ksWetClay(normal,d,dist,K,torch,vis,skyAnger);else lit=ksPhysical(color,normal,d,dist,K,torch,cone,vis,ksQuality,ksTime,skyAnger);}if(K>8.5&&K<9.5&&ksFarm>.5){
  // Charcoal absorbs most of the light. The dielectric BRDF otherwise
  // overwhelms the darkest wood, flattening both grain and board tint.
@@ -130,15 +130,15 @@ if(K>13.5&&K<24.5){
  float ao=.78+.22*smoothstep(.0,.32,wp.y);
  float recess=wp.y<-.01?.72:1.;
  vec3 warm=vec3(1.22,1.115,.96);
- float tightCone=smoothstep(.945,.991,dot(normalize(d),forward));float shortReach=1./(1.+scaledDist*scaledDist*.40);float narrowTorch=torch*tightCone*shortReach;lit=color*(vec3(.72,.80,.84)*ambient*ao*recess*.30+warm*narrowTorch*.82);
+ float tightCone=smoothstep(.945,.991,ksFacing(dot(normalize(d),forward)));float shortReach=1./(1.+scaledDist*scaledDist*.40);float narrowTorch=torch*tightCone*shortReach;lit=color*(vec3(.72,.80,.84)*ambient*ao*recess*.30+warm*narrowTorch*.82);
  if((K>20.5&&K<22.5)||(K>23.5&&K<24.5))lit+=color*.12*pow(max(0.,dot(normal,-normalize(d))),4.)*l;
  if(K<17.5){
   float edge=abs(dot(normal,normalize(d)));
   float vignette=.75+.25*smoothstep(.02,.52,min(abs(wp.y),abs(3.04-wp.y)));
   lit*=vignette*(.92+.17*edge);
-  lit+=color*vec3(.64,.571,.492)*torch*smoothstep(.756,.961,dot(normalize(d),forward))/(1.+scaledDist*scaledDist*.185);
+  lit+=color*vec3(.64,.571,.492)*torch*smoothstep(.756,.961,ksFacing(dot(normalize(d),forward)))/(1.+scaledDist*scaledDist*.185);
   // Soft flashlight spill for hall landmarks; no ambient lift with lamp off.
-  lit+=color*vec3(.175,.163,.14)*torch*smoothstep(.51,.895,dot(normalize(d),forward))/(1.+scaledDist*scaledDist*.097);
+  lit+=color*vec3(.175,.163,.14)*torch*smoothstep(.51,.895,ksFacing(dot(normalize(d),forward)))/(1.+scaledDist*scaledDist*.097);
  }
 }if(K>2.5&&K<3.5)lit=mix(color,color*.06,red*step(.25,color.r));if(K>7.5&&K<8.5)lit=color;if(K>12.5&&K<13.5){float paper=.88+.12*noise(wp.xy*22.);lit=color*paper*mix(.40,.86,houseReveal);}if(K>25.5&&K<28.5)lit=ksShedLight(color,normal,d,dist,K,torch,ksFarm,skyAnger);if(K>=29.5&&K<47.5){lit+=color*(vec3(.26,.14,.115)*skyAnger+endingDay*.36+endingRoom*.28);if(K>38.5&&K<39.5)lit+=vec3(.38,.29,.22)*l*pow(noise(wp.xz*vec2(8.,19.)+endingTime*.4),4.);}
 if((K<.5&&ksFarm<.5)||(abs(K-30.)<.45&&abs(normal.y)>.7&&endingDay<.5&&endingRoom<.5)){
@@ -190,7 +190,7 @@ if(K>44.5&&K<45.5){
  }
  if(ground&&!(ksFarm>.5&&(K<.5||abs(K-6.)<.45))){float glint=pow(max(0.,dot(normal,-normalize(d))),7.);lit+=vec3(.055,.060,.065)*l*glint*ksReflection;}
  if(abs(K-51.)<.45){
-  float beam51=torch*smoothstep(.68,.964,dot(normalize(d),forward))/(1.+dist*dist*.115);
+  float beam51=torch*smoothstep(.68,.964,ksFacing(dot(normalize(d),forward)))/(1.+dist*dist*.115);
   float face51=abs(dot(normal,normalize(d)));
   float fibres=noise(T*vec2(216.,138.));
   float rot=noise(T*16.)*.53+noise(T*49.)*.32+fibres*.15;

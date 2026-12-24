@@ -1,8 +1,8 @@
 // Blender master, indexed vertex buffers and CPU skinning for WebGL 1.
 // Nothing in this module owns actor movement, AI, collisions, or game events.
 import {surfaceTexture} from "./surface-texture.js";
-import {getTuning,tuningGLSL,TUNING_UNIFORMS,bindTuning} from "./stage-tuning.js";
-import {roadNightGLSL} from "./materials.js";
+import {getTuning,tuningGLSL,TUNING_UNIFORMS,bindTuning} from "./stage-tuning.js?v=20261225-v9";
+import {roadNightGLSL} from "./materials.js?v=20261225-v9";
 export function parseWanderer(buffer){
  const h=new Uint32Array(buffer,0,8),[magic,n,ni,nb,nf,idle,walk,run]=h;
  if(magic!==0x3157534b||n<1000||n>65535||ni%3||ni>400000||nb>255||nf!==idle+walk+run)throw Error('invalid wanderer skin header');

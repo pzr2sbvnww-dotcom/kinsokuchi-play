@@ -1,6 +1,6 @@
-import {initTuning,stageKey,setActiveStage,installTuningPanel} from './rendering/stage-tuning.js';
+import {initTuning,stageKey,setActiveStage,installTuningPanel} from './rendering/stage-tuning.js?v=20261225-v9';
 import {moveYard,reachedJunction} from './return-yard.js?v=20261217-patrol20';
-import {moveInterior} from './interior-collision.js?v=20261217-yard13';
+import {moveInterior} from './interior-collision.js?v=20261225-v9';
 import {RETURN_SPEED,RETURN_RUN_MULTIPLIER,returnSpawn,returnTravel,returnFarmhousePose,WARP_STATIC,WARP_SWAP,WARP_END} from './return-road.js?v=20261217-patrol20';
 import {playCue} from './endings/sound.js?v=20261217-yard13';
 // Feature owns its private state. Only the API below is shared.
@@ -50,7 +50,7 @@ ctx.dom.$('shedTest').onclick=()=>{ctx["audio-system"].ksUnlock();ctx.wanderer.c
 // Developer checkpoints are opt-in; ordinary menu stays unchanged.
 if(new URLSearchParams(globalThis.location?.search||'').get('dev')==='1'){
  document.body.classList.add('developer-mode');installTuningPanel();let lastCheckpoint=null;const stats=document.createElement('div');stats.id='devStats';Object.assign(stats.style,{position:'fixed',top:'45px',left:'8px',zIndex:'42',color:'#fff',background:'#0009',fontSize:'11px',pointerEvents:'none',display:'none'});document.body.appendChild(stats);let prev=null,count=0,fps=0;function debugFrame(t){if(prev===null)prev=t;count++;if(t-prev>=500){fps=Math.round(count*1000/(t-prev));count=0;prev=t;stats.textContent=`FPS ${fps} | X ${P.px.toFixed(2)} Z ${P.pz.toFixed(2)} | Yaw ${P.yaw.toFixed(2)} | ${ctx['interior-event'].phase}`}requestAnimationFrame(debugFrame)}requestAnimationFrame(debugFrame);const panel=document.createElement('div');panel.id='devCheckpoints';Object.assign(panel.style,{maxHeight:'40vh',overflowY:'auto',margin:'12px auto',display:'grid',gap:'6px'});
- for(const [id,label] of [['talk','古民家・会話'],['explore','1階探索'],['archive','2階探索'],['living','1階・茶の間'],['kitchen','1階・台所'],['stairs','2階・下り階段'],['archivewall','2階・日記の机'],['crawlers','2階・畳這い3体'],['intrusion','徘徊者の侵入'],['peek','2階・クローゼット覗き込み'],['chase','1階・廊下の追跡'],['bedroom','寝室・板戸防衛'],['exit','玄関脱出'],['patrol','板戸後・巡回と発見'],['exitdoor','玄関・振り返り'],['return','脱出後・農道']]){
+ for(const [id,label] of [['talk','古民家・会話'],['explore','1階探索'],['archive','2階探索'],['living','1階・茶の間'],['kitchen','1階・台所'],['stairs','2階・下り階段'],['archivewall','2階・日記の机'],['guest','和室②・客間'],['toilet','1階・トイレ'],['backroom','和室④・奥の間'],['crawlers','和室③・畳這い3体'],['exit','1階・畳這いから逃走'],['exitdoor','玄関脱出'],['return','脱出後・農道']]){
   const btn=document.createElement('button');btn.textContent=label;btn.dataset.checkpoint=id;btn.onclick=()=>{lastCheckpoint=btn;ctx['audio-system'].ksUnlock();startShedTest();ctx.story.stage=6;ctx['shed-event'].escaped=true;ctx.dom.$('enterShed').style.display='none';ctx.dom.$('hud').textContent='禁足地 · 開発テスト';if(id==='return')beginReturn();else ctx['interior-event'].testStart(id)};panel.appendChild(btn)
  }
  const endingPanel=document.createElement('div');endingPanel.id='devEndingCheckpoints';Object.assign(endingPanel.style,{display:'grid',gap:'6px',margin:'12px auto'});for(const [id,label] of [['junction','エンディング分岐'],['01','END01 常夜'],['02','END02 飢土'],['03','END03 身代'],['04','END04 人柱'],['05','END05 偽郷'],['06','END06 神域']]){

@@ -48,7 +48,7 @@ vec3 ksInteriorFinish(vec3 c,vec3 n,vec3 p,float k,float dist){
  float stain=0.;
  if(k<14.5||abs(k-16.)<.45){
   if(!horizontal||p.y>.13||p.y<-.07)return c;
-  vec2 spot=p.x>10.?vec2(19.35,5.46):p.x< -1.5?vec2(-3.45,4.49):p.x>1.5?vec2(3.18,7.04):vec2(.23,3.82);
+  vec2 spot=p.x>10.?(p.z<3.?vec2(21.62,.23):vec2(19.35,5.46)):p.x< -1.5?vec2(-3.45,4.49):p.x>1.5?vec2(3.28,5.74):vec2(.23,3.82);
   vec2 r=q-spot;
   r.x+=.12*sin(r.y*6.);
   stain=ksOxide(r*vec2(2.28,1.42),0.);
@@ -62,12 +62,12 @@ vec3 ksInteriorFinish(vec3 c,vec3 n,vec3 p,float k,float dist){
   float tide=1.-smoothstep(.18,.74,p.y-.32*noise(q*3.1));
   c*=1.-.47*tide;
   if(!horizontal&&abs(n.x)>.55){
-   if(abs(p.x-1.46)<.22)stain=ksOxide((q-vec2(2.72,1.55))*vec2(2.9,1.95),1.);
-   if(abs(p.x+1.46)<.22)stain=ksOxide((q-vec2(5.96,1.83))*vec2(2.4,1.57),1.);
-   if(abs(p.x-24.72)<.3)stain=ksOxide((q-vec2(4.2,1.66))*vec2(1.93,1.56),1.);
+   if(abs(p.x-.81)<.22)stain=ksOxide((q-vec2(2.72,1.55))*vec2(2.9,1.95),1.);
+   if(abs(p.x+.56)<.22)stain=ksOxide((q-vec2(5.96,1.83))*vec2(2.4,1.57),1.);
+   if(abs(p.x-22.88)<.3)stain=ksOxide((q-vec2(1.28,1.66))*vec2(1.93,1.56),1.);
   }else if(!horizontal){
    float x=p.x>10.?20.48:p.x<0.?-3.03:3.81;
-   if(abs(p.z-5.88)<.24||p.z>9.25)stain=ksOxide((q-vec2(x,1.55))*vec2(1.88,1.7),1.);
+   if(abs(p.z-3.45)<.24||p.z>6.72)stain=ksOxide((q-vec2(x,1.55))*vec2(1.88,1.7),1.);
   }
  }
  if(stain>.001){

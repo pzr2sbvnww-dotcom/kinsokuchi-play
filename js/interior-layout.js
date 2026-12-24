@@ -1,46 +1,40 @@
-// Shared first-floor plan: geometry, collision, interactions and guidance use the same coordinates.
-// Keep the original room arrangement, widen the horizontal footprint and door openings.
-export const GROUND_SCALE=1.24;
-export const groundX=x=>x*GROUND_SCALE;
-export const CORRIDOR_EDGE=1.18;
-export const DOOR_OFFSET=1.045;
-export const DOOR_SECTION_DEPTH=.79;
-export const DOOR_OPENING=2*DOOR_OFFSET-DOOR_SECTION_DEPTH; // 1.30 m
-export const CHASE=Object.freeze({speed:2.05,startSpeed:.65,rampSeconds:1.1,captureRadius:.65,hideRadius:2.35});
-export function chaseSpeed(seconds){return CHASE.startSpeed+(CHASE.speed-CHASE.startSpeed)*Math.min(1,Math.max(0,seconds/CHASE.rampSeconds))}
-
-// Upstairs x coordinates are offset by 20 from the ground-floor plan.
-// The stairwell is a real rectangular opening in the upper floor, not a prop.
-export const REAR_WALL=9.55,REAR_LIMIT=9.10;
-const rearInside=REAR_WALL-.09;
-function wallCloset(x,width,depth,cameraX){const z=rearInside-depth/2,front=rearInside-depth;return Object.freeze({x,z,width,depth,standZ:front-.62,cameraX,cameraZ:front-.22})}
-export const BEDROOM_CUPBOARD=wallCloset(3.65,1.82,.74,groundX(3.65));
-export const UPSTAIRS_CLOSET=wallCloset(23.40,2.15,1.38,22.7);
-export const CLOSET_WANDERER=Object.freeze({x:UPSTAIRS_CLOSET.cameraX,z:UPSTAIRS_CLOSET.cameraZ-.8});
-export const STAIR=Object.freeze({x0:15.72,x1:18.70,z0:6.12,z1:7.22,depth:3.05,steps:14});
-export const STAIRS_1=Object.freeze({x:groundX(-2.8),z:8.15});
-export const STAIRS_2=Object.freeze({x:19.05,z:6.67});
-export const ARCHIVE_ITEMS=Object.freeze([17.35,18.72,20.09,21.46,22.83].map((x,i)=>Object.freeze({i,x,z:-.48,standZ:.65})));
-export const ARCHIVE_DESK=Object.freeze({x:20.09,z:-.63,width:6.78,depth:.79,height:.74});
-export const INSPECT_POINTS=Object.freeze({
- clock:[groundX(-2.48),5.04],dishes:[groundX(3.38),4.38],
- tap:[groundX(3.25),1.24],storage:[groundX(-3.35),1.60]
-});
-// Shared large furniture footprints. Small, low objects (cushions/futons) remain walkable.
-// First-floor coordinates use the original room plan before horizontal scale.
-const first=[
- [-4.25,1.45,.66,2.0], // storage chest
- [-3.55,4.42,1.15,.88], // low tea table
- [-3.53,5.57,1.38,.34], // tea cabinet
- [4.18,4.42,.73,2.54], // continuous kitchen cabinetry
- [4.13,1.05,.81,1.52], // bath
- [BEDROOM_CUPBOARD.x,BEDROOM_CUPBOARD.z,BEDROOM_CUPBOARD.width,BEDROOM_CUPBOARD.depth], // built-in bedroom cupboard
- [((STAIR.x0+STAIR.x1)/2)-20,(STAIR.z0+STAIR.z1)/2,STAIR.x1-STAIR.x0,STAIR.z1-STAIR.z0],
+// Plan metres, +Z north. Both floors have the same origin, offset 20 in the scene.
+export const GROUND_SCALE=1,groundX=x=>x,REAR_WALL=7,REAR_LIMIT=6.62;
+export const STAIR={x0:22.9,x1:24.25,z0:1.38,z1:2.82,steps:11,depth:3.05};
+export const STAIRS_1={x:2.23,z:1.98},STAIRS_2={x:23.59,z:3.31};
+export const EXIT={x:1.02,z:-.54};
+export const BEDROOM_CUPBOARD={x:-4.01,z:1.52,width:2.08,depth:.71};
+export const UPSTAIRS_CLOSET={x:16,z:.87,width:2.65,depth:.72,standZ:.88,standX:17.04};
+export const ARCHIVE_DESK={x:19.11,z:-.46,width:3.46,depth:.79,height:.74};
+export const ARCHIVE_ITEMS=[17.81,18.46,19.11,19.76,20.41].map((x,i)=>({i,x,z:-.4,standZ:.52}));
+export const INSPECT_POINTS={clock:[-1.5,2.17],storage:[-3.09,5.71],dishes:[3.38,5.39],tap:[3.33,.47]};
+// Wall rectangles and openings are the single source of truth for drawing and collision.
+export const walls=[[],[],[]],openings=[[],[],[]];
+function partition(f,alongX,fixed,start,end,gaps=[]){
+ const rect=(a,b)=>alongX?[(a+b)/2,fixed,b-a,.13]:[fixed,(a+b)/2,.13,b-a];
+ for(const [a,b] of gaps){
+  if(a>start)walls[f].push(rect(start,a));
+  openings[f].push(rect(a,b));start=b;
+ }
+ if(start<end)walls[f].push(rect(start,end));
+}
+partition(1,false,-.56,-1,7,[[1.04,2.43],[4.54,5.86]]);
+partition(1,true,3.45,-4.5,-.56,[[-3.37,-2.03]]);
+partition(1,false,.81,1.26,7,[[1.48,2.68],[4.61,5.81]]);
+partition(1,true,3.45,.81,4.5);
+partition(1,true,1.26,.81,4.5);
+partition(1,false,2.53,-1,1.26,[[-.06,.96]]);
+partition(2,true,2.71,15.5,22.88,[[17.15,18.54],[20.51,21.96]]);
+partition(2,true,3.98,15.5,24.5,[[17.15,18.54],[20.51,21.96]]);
+partition(2,false,22.88,-1,2.71);
+export const rooms=[[-2.53,1.22,3.82,4.29],[-2.53,5.22,3.82,3.38],[19.19,.85,7.18,3.52],[20,5.49,8.77,2.82]];
+export const INTERIOR_OBSTACLES_1=[
+ [-4.01,1.52,.71,2.08],[-2.23,.62,1.12,.9],[-1.38,3.14,1.38,.36],
+ [-4.02,5.45,.66,2],[-2.25,5.05,1.18,.87],[2.61,6.47,2.54,.76],
+ [2.56,4.66,1.35,.85],[4.04,5.18,.47,1.78],[3.96,-.34,.59,.83],[3.04,-.66,.61,.4],
+ [3.58,2.1,1.36,1.44]
 ];
-export const INTERIOR_OBSTACLES_1=Object.freeze(first.map(([x,z,w,d])=>Object.freeze([groundX(x),z,w*GROUND_SCALE,d])));
-export const INTERIOR_OBSTACLES_2=Object.freeze([
- [(STAIR.x0+STAIR.x1)/2,(STAIR.z0+STAIR.z1)/2,STAIR.x1-STAIR.x0,STAIR.z1-STAIR.z0],
- [ARCHIVE_DESK.x,ARCHIVE_DESK.z,ARCHIVE_DESK.width,ARCHIVE_DESK.depth],
- [15.83,1.05,.61,1.72],[15.83,3.23,.61,1.72],[24.16,1.40,.62,2.18],[24.16,4.13,.62,1.6],
- [UPSTAIRS_CLOSET.x,UPSTAIRS_CLOSET.z,UPSTAIRS_CLOSET.width,UPSTAIRS_CLOSET.depth],
-].map(Object.freeze));
+export const INTERIOR_OBSTACLES_2=[
+ [16,.87,.72,2.65],[19.11,-.46,3.46,.79],[22.44,.43,.58,1.78],
+ [15.99,5.49,.72,2.54],[23.97,5.38,.6,1.74],[23.58,1,1.39,3.66]
+];
