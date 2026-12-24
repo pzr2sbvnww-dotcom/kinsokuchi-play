@@ -148,7 +148,10 @@ function ranges(z,quality){
  // Beyond the dark fog there is no visible terrain to submit. Other scenes
  // retain full geometry to avoid altering the existing return/ending staging.
  const result=R.roadNight?[...visibleRange(roadChunks,z,40),...visibleRange(rockChunks,z,30),{start:foregroundEnd,count:staticCount-foregroundEnd}]:[{start:0,count:staticCount}];
- for(const chunk of chunks){const d=Math.abs(chunk.z-z);if(d>quality.far+6)continue;result.push(d<=quality.near?chunk.hi:chunk.lo);}
+ // No need to submit high-detail rice hidden by the new darkness.
+ const far=R.roadNight?Math.min(quality.far,34):quality.far;
+ const near=R.roadNight?Math.min(quality.near,[19,22,28][quality.level]):quality.near;
+ for(const chunk of chunks){const d=Math.abs(chunk.z-z);if(d>far+6)continue;result.push(d<=near?chunk.hi:chunk.lo);}
  return result;
 }
 function draw(z){
