@@ -10,9 +10,9 @@ import {createHidingView,PEEK_START,PEEK_END,HIDE_EXIT,PEEK_TURN_START} from './
 import {EXIT_SECONDS,BOARD_PULL_START,BOARD_PULL_END,BOARD_KNOCKS,boardGap,exitLook} from './interior-timing.js?v=20261217-yard13';
 export const dependencies=['renderer','dialogue','farmhouse-interior','story','dom','player-state','audio-system','wanderer'];
 export function init(ctx){
- let pack,drawPack;
+ let pack,drawPack,retryPose;
  function releaseTrio(){
-  phase='return-downstairs';clock=0;pack=spawnTrio();clearAction();
+  phase='return-downstairs';clock=0;retryPose=rememberPose();pack=spawnTrio();clearAction();
   audio?.ksMetal?.();hint('背後で畳を引っかく音がする。階段へ逃げろ！');
  }
  let phase='idle',index=0,floor=1,clock=0,enemy={x:0,z:0},seen=false,escapeHintRemaining=0;
@@ -100,7 +100,9 @@ export function init(ctx){
    if(clock<PEEK_START){clearAction();if(clock-dt<1&&clock>=1)audio?.ksPlay?.(7)}
    else if(clock<PEEK_END){setAction(peeking?'覗くのをやめる':'覗く',()=>hideView(!peeking));if(clock-dt<PEEK_START)hint('（足音が止まった。）');if(clock-dt<5&&clock>=5)ctx.dialogue.show('会いたい……。',{name:'徘徊者',autoSeconds:3});if(clock-dt<8&&clock>=8)ctx.dialogue.show('寂しいよ……。',{name:'徘徊者',autoSeconds:3})}
    else if(clock<HIDE_EXIT){clearAction();if(clock-dt<PEEK_END){hideView(false);ctx.dialogue.show('……まずい。',{name:'主人公',autoSeconds:3});hint('（徘徊者が動き始めた。）')}if(clock-dt<PEEK_END+2&&clock>=PEEK_END+2)audio?.ksPlay?.(7)}
-   else {hint('（足音が階段を下りていった。）');setAction('外に出る',()=>{Object.assign(P,hidePose);clearHide();ctx.story.setDialogueLock(false);releaseTrio()})}
+   else {hint('（足音が階段を下りていった。）');setAction('外に出る',()=>{Object.assign(P,hidePose);clearHide();ctx.story.setDialogueLock(false);
+    // Stumble out of the cupboard facing the scraping sound, clear of the spawn.
+    Object.assign(P,{px:22.9,pz:4.25,yaw:.12,pitch:-.16});releaseTrio()})}
   }
   if(phase==='return-downstairs'){
    if(pack){
@@ -181,7 +183,7 @@ export function init(ctx){
     if(phase!==capturedPhase)return;
     clock=0;stepAt=0;ctx.story.setDialogueLock(false);
     if(where==='exit'&&exitPose){Object.assign(P,exitPose);patrol=createPatrol({x:0,z:5.5},1);enemy=patrol.pos;alertTime=0;alertPath=[];alertReplan=0;sightingTime=0;heading={x:0,z:-1};phase='escape';hint('もう一度、玄関へ向かおう。')}
-    else if(where==='tatami'){Object.assign(P,hidePose);releaseTrio()}
+    else if(where==='tatami'){Object.assign(P,retryPose);releaseTrio()}
     else if(where==='upstairs'){teleport(true);phase='upstairs-hide';hint('もう一度、隠れ場所を目指そう。')}
     else {teleport(false);phase='approach-corridor';hint('もう一度、寝室を目指そう。')}
    });
@@ -194,7 +196,7 @@ export function init(ctx){
  W.ex=enemy.x;W.ez=enemy.z;W.mode=2;W.phase=0;
  ctx.story.setDialogueLock(true);action.setPointerCapture?.(e.pointerId);audio?.ksMetal?.();knock(.9);musicLevel(.8);ctx.dialogue.show('そこにいるのか！？',{name:'徘徊者',autoSeconds:3});hint('');const release=e=>{if(phase==='exit-hold'&&(e?.pointerId===undefined||e.pointerId===exitPointer))failExit()};action.onpointerup=action.onpointercancel=action.onlostpointercapture=release;action.onpointerdown=null}
  function draw(p){G.draw(floor);if(phase==='return-downstairs'&&pack){drawPack??=createTrioDraw(ctx.renderer);drawPack(pack)}if(phase==='talk')G.drawPriest(p);if(phase==='hidden-upstairs'&&peeking){if(clock>=PEEK_TURN_START&&clock<PEEK_END){W.ex=CLOSET_WANDERER.x;W.ez=CLOSET_WANDERER.z;W.mode=1;W.phase=0;W.drawEnemy(false,'closet')}else if(!W.drawVisitor?.({x:CLOSET_WANDERER.x,z:CLOSET_WANDERER.z,heading:Math.PI,pace:0,gait:0},P,1.65))G.drawRear(p);}if(phase==='hidden-bedroom'&&clock>=BOARD_PULL_START&&clock<BOARD_PULL_END)W.drawEnemy(true);if(phase==='encounter')W.drawEnemy(false,'encounter');else if(phase==='first-floor-chase'||phase==='escape'||phase==='exit-hold'||phase==='complete')W.drawEnemy(false,'normal',heading)}
- function testStart(id){reset();Object.assign(P,{px:0,pz:0,yaw:0,pitch:0});if(id==='crawlers'){floor=2;Object.assign(P,{px:22.9,pz:4.25,yaw:.12,pitch:-.16,lamp:true});hidePose=rememberPose();releaseTrio();return}if(id==='talk'){enter();ctx.story.setDialogueLock(true);return}phase='explore';if(id==='explore')return;if(id==='living'){Object.assign(P,{px:groundX(-1.75),pz:4.42,yaw:-Math.PI/2,pitch:-.12});return}if(id==='kitchen'){Object.assign(P,{px:groundX(1.75),pz:4.42,yaw:Math.PI/2,pitch:-.08});return}if(id==='stairs'||id==='archivewall'){teleport(true);if(id==='stairs')Object.assign(P,{px:STAIRS_2.x,pz:STAIRS_2.z,yaw:-Math.PI/2,pitch:-.62});else Object.assign(P,{px:20.09,pz:3.8,yaw:Math.PI,pitch:-.18});return}if(id==='archive'||id==='intrusion'||id==='peek'){teleport(true);if(id==='archive')return;for(let i=0;i<5;i++)archiveItems.add(i);if(id==='intrusion'){beginIntrusion();return}Object.assign(P,{px:UPSTAIRS_CLOSET.x,pz:UPSTAIRS_CLOSET.standZ});hiding2();return}Object.assign(P,{px:groundX(BEDROOM_CUPBOARD.x),pz:BEDROOM_CUPBOARD.standZ,yaw:Math.PI});if(id==='bedroom'){enemy={...BOARD_APPROACH};hiding1();return}if(id==='chase'){Object.assign(P,{px:0,pz:7.35,yaw:Math.PI,pitch:0});beginEncounter();return}if(id==='patrol'){
+ function testStart(id){reset();Object.assign(P,{px:0,pz:0,yaw:0,pitch:0});if(id==='crawlers'){floor=2;Object.assign(P,{px:22.9,pz:4.25,yaw:.12,pitch:-.16,lamp:true});releaseTrio();return}if(id==='talk'){enter();ctx.story.setDialogueLock(true);return}phase='explore';if(id==='explore')return;if(id==='living'){Object.assign(P,{px:groundX(-1.75),pz:4.42,yaw:-Math.PI/2,pitch:-.12});return}if(id==='kitchen'){Object.assign(P,{px:groundX(1.75),pz:4.42,yaw:Math.PI/2,pitch:-.08});return}if(id==='stairs'||id==='archivewall'){teleport(true);if(id==='stairs')Object.assign(P,{px:STAIRS_2.x,pz:STAIRS_2.z,yaw:-Math.PI/2,pitch:-.62});else Object.assign(P,{px:20.09,pz:3.8,yaw:Math.PI,pitch:-.18});return}if(id==='archive'||id==='intrusion'||id==='peek'){teleport(true);if(id==='archive')return;for(let i=0;i<5;i++)archiveItems.add(i);if(id==='intrusion'){beginIntrusion();return}Object.assign(P,{px:UPSTAIRS_CLOSET.x,pz:UPSTAIRS_CLOSET.standZ});hiding2();return}Object.assign(P,{px:groundX(BEDROOM_CUPBOARD.x),pz:BEDROOM_CUPBOARD.standZ,yaw:Math.PI});if(id==='bedroom'){enemy={...BOARD_APPROACH};hiding1();return}if(id==='chase'){Object.assign(P,{px:0,pz:7.35,yaw:Math.PI,pitch:0});beginEncounter();return}if(id==='patrol'){
  Object.assign(P,{px:0,pz:8.5,yaw:Math.PI,pitch:0,lamp:false});const lamp=ctx.dom?.$('lamp');if(lamp)lamp.style.opacity='.5';
  phase='escape';patrol=createPatrol({x:0,z:5.9},1);enemy=patrol.pos;W.ex=enemy.x;W.ez=enemy.z;W.mode=0;W.phase=0;exitPose={px:P.px,pz:P.pz,yaw:P.yaw,pitch:P.pitch};hint('見つからないよう玄関へ。');return;
  }if(id==='exit'||id==='exitdoor'){if(id==='exitdoor')Object.assign(P,{px:0,pz:-.76,yaw:Math.PI,pitch:0});phase='escape';patrol=createPatrol({x:0,z:5.5},1);enemy=patrol.pos;W.mode=0;W.phase=0;W.ex=enemy.x;W.ez=enemy.z;exitPose={px:P.px,pz:P.pz,yaw:P.yaw,pitch:P.pitch};hint('見つからないよう玄関へ。');return}throw Error('Unknown test checkpoint: '+id)}

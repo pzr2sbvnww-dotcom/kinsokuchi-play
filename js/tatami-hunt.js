@@ -14,11 +14,24 @@ export function advanceTrio(pack,P,dt){
   const beam=(dx*Math.sin(P.yaw)+dz*Math.cos(P.yaw))/d<-.83;
   const speed=(1.28+.44*Number(P.lamp&&beam)+.27*Number(!!P.run)+.16*Number(beam))*(1+.21*Math.sin(t*4+a.id));
   const climb=a.id===0?0:clamp((t-.22)/1.38)*clamp((4.4+a.id*.35-t)/1.35);
-  a.roll=climb*(a.id===1?Math.PI/2:Math.PI);
+  // Cross the cupboard face before rotating onto the underside of the beams.
+  a.roll=a.id===1?climb*Math.PI/2:0;
+  a.tilt=0;
+  if(a.id===2&&t<1.6){
+   a.angle=0;
+   a.tilt=Math.PI*.5*(clamp(climb*3)+clamp((climb-.68)/.32));
+  }else if(a.id===2){
+   if(a.tilted!==true){a.angle=Math.PI;a.tilted=true}
+   a.roll=Math.PI*climb;
+  }
   a.y=climb*(a.id===1?1.4:2.64);
-  if(a.id===1&&climb>0){
+  if(a.id===2&&t<1.6){
+   a.z=door.standZ+.36*Math.sin(climb*Math.PI);
+   a.gait+=dt;
+  }else if(a.id===1&&climb>0){
    a.x+=(24.53-a.x)*Math.min(1,dt*5*climb);
    a.z=Math.max(5.65,a.z-speed*dt*.58);a.gait+=dt;
+   if(climb<.5&&t>2)a.x=Math.min(a.x,24.08+climb*.9);
   }else if(t>1.2){
    const delta=Math.atan2(dx,dz)-a.angle;
    a.angle+=Math.atan2(Math.sin(delta),Math.cos(delta))*Math.min(1,dt*6);
@@ -35,22 +48,37 @@ export function advanceTrio(pack,P,dt){
 export function createTrioDraw(R){
  const {gl,program}=R,buf=gl.createBuffer();
  let frame,pack,count;
+ // One preallocated interleaved buffer, no per-triangle GL calls.
+ let data=new Float32Array(3*2800*36),cursor=0;
+ function triangle(a,b,c,color){
+  const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],ex=c[0]-a[0],ey=c[1]-a[1],ez=c[2]-a[2];
+  const nx=dy*ez-dz*ey,ny=dz*ex-dx*ez,nz=dx*ey-dy*ex,l=Math.hypot(nx,ny,nz)||1;
+  if(cursor+36>data.length){const next=new Float32Array(data.length*2);next.set(data);data=next}
+  for(const p of [a,b,c]){
+   data[cursor++]=p[0];data[cursor++]=p[1];data[cursor++]=p[2];
+   data[cursor++]=nx/l;data[cursor++]=ny/l;data[cursor++]=nz/l;
+   data[cursor++]=color[0];data[cursor++]=color[1];data[cursor++]=color[2];
+   cursor+=2;data[cursor++]=51;
+  }
+ }
  return actors=>{
   const tick=Math.floor(actors[0].age*20);
   gl.useProgram(program);gl.bindBuffer(gl.ARRAY_BUFFER,buf);
   if(pack!==actors||tick!==frame){
    pack=actors;frame=tick;
-   const old=R.arr;R.arr=[];
+   cursor=0;
    for(const a of pack){
     if(a.age<0)continue;
     const c=Math.cos(a.angle),s=Math.sin(a.angle),u=Math.cos(a.roll),v=Math.sin(a.roll);
-    function world([x,y,z]){
+    const ct=Math.cos(a.tilt||0),st=Math.sin(a.tilt||0);
+    function world([x,h,f]){
+     const y=h*ct+f*st,z=f*ct-h*st;
      const lateral=x*u+y*v;
      return [a.x+c*lateral+s*z,a.y+y*u-x*v+.025,a.z+c*z-s*lateral];
     }
-    crawlerMesh(a.id,a.gait,(p,q,r,color)=>R.tri(world(p),world(q),world(r),color,51));
+    crawlerMesh(a.id,a.gait,(p,q,r,color)=>triangle(world(p),world(q),world(r),color));
    }
-   count=R.arr.length/12;gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(R.arr),gl.DYNAMIC_DRAW);R.arr=old;
+   count=cursor/12;gl.bufferData(gl.ARRAY_BUFFER,data.subarray(0,cursor),gl.DYNAMIC_DRAW);
   }
   for(const [name,size,offset] of [['p',3,0],['n',3,3],['col',3,6],['uv',2,9],['kind',1,11]]){
    const loc=gl.getAttribLocation(program,name);
