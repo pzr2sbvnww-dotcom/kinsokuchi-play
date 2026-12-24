@@ -29,9 +29,8 @@ export function skinWanderer(mesh,mode,phase,out=new Float32Array(mesh.n*6),matr
    px+=(a*x+b*y+c*z+m[k+3])*w;py+=(d*x+e*y+f*z+m[k+7])*w;pz+=(g*x+h*y+i*z+m[k+11])*w;
    dx+=(a*nx+b*ny+c*nz)*w;dy+=(d*nx+e*ny+f*nz)*w;dz+=(g*nx+h*ny+i*nz)*w;
   }
-  const l=1/(Math.hypot(dx,dy,dz)||1);
   // Blender Z-up, -Y forward -> game Y-up, +Z forward.
-  out[oi]=px;out[oi+1]=pz;out[oi+2]=-py;out[oi+3]=dx*l;out[oi+4]=dz*l;out[oi+5]=-dy*l;
+  out[oi]=px;out[oi+1]=pz;out[oi+2]=-py;out[oi+3]=dx;out[oi+4]=dz;out[oi+5]=-dy;
  }
  return out;
 }
@@ -47,7 +46,7 @@ varying vec3 N,W,R;varying vec4 C;
 void main(){float c=cos(heading),s=sin(heading);vec3 w=origin+vec3(p.x*c+p.z*s,p.y,-p.x*s+p.z*c);N=vec3(n.x*c+n.z*s,n.y,-n.x*s+n.z*c);W=w;R=rest;C=colorStyle;vec3 d=w-eye;float cs=cos(yaw),sn=sin(yaw),cp=cos(pitch),sp=sin(pitch);vec3 v=vec3(d.x*cs-d.z*sn,d.y,d.x*sn+d.z*cs);v=vec3(v.x,v.y*cp-v.z*sp,v.z*cp+v.y*sp);gl_Position=vec4(v.x*1.28/aspect,v.y*1.28,1.0002*v.z-.12,v.z);}
 `));
  gl.attachShader(p,shader(gl.FRAGMENT_SHADER,`
-precision mediump float;
+precision highp float;
 varying vec3 N,W,R;varying vec4 C;uniform vec3 eye,forward;uniform float lamp,red,blenderSkin;
 void main(){
  vec3 d=W-eye,n=normalize(N),v=-normalize(d);float dist=length(d);
