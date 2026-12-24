@@ -27,13 +27,13 @@ jobs:
           node --input-type=commonjs <<'JS'
           const {chromium}=require('playwright'), assert=require('node:assert/strict');
           (async()=>{
-            let marker='';for(let i=0;i<36;i++){try{marker=(await (await fetch(process.env.GAME_URL+'version.txt?verify=694f65515081-'+i)).text()).trim();if(marker==='694f65515081208e1d67e846c0bacd6cca196c3c')break}catch{}await new Promise(r=>setTimeout(r,10000))}assert.equal(marker,'694f65515081208e1d67e846c0bacd6cca196c3c');
+            let marker='';for(let i=0;i<36;i++){try{marker=(await (await fetch(process.env.GAME_URL+'version.txt?verify=fb38fce03ef1-'+i)).text()).trim();if(marker==='fb38fce03ef1f4d381b34d13c0839605071d768a')break}catch{}await new Promise(r=>setTimeout(r,10000))}assert.equal(marker,'fb38fce03ef1f4d381b34d13c0839605071d768a');
             const browser=await chromium.launch({headless:true,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
             try{
               const errors=[],test=process.env.TEST_CASE;
               const context=await browser.newContext({viewport:{width:320,height:568},hasTouch:true});
               context.setDefaultTimeout(90000);context.setDefaultNavigationTimeout(90000);
-              let page;async function fresh(){if(page)await page.close();page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400&&!r.url().endsWith('favicon.ico'))errors.push(r.status()+' '+r.url())});await page.goto(process.env.GAME_URL+(test==='startup'?'?verify=v7-surface-694f65515081':'?dev=1&verify=v7-surface-694f65515081'),{waitUntil:'domcontentloaded'});await page.locator('#start').waitFor()}
+              let page;async function fresh(){if(page)await page.close();page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400&&!r.url().endsWith('favicon.ico'))errors.push(r.status()+' '+r.url())});await page.goto(process.env.GAME_URL+(test==='startup'?'?verify=v8-crawler-fb38fce03ef1':'?dev=1&verify=v8-crawler-fb38fce03ef1'),{waitUntil:'domcontentloaded'});await page.locator('#start').waitFor()}
               await context.addInitScript(()=>{
                 let q=[],t=0,i=0,render=true;
                 const p=WebGLRenderingContext.prototype,locations=new WeakMap(),oldLocation=p.getUniformLocation,oldUniform=p.uniform1f;
