@@ -26,16 +26,20 @@ vec3 ksTimber(vec3 c,vec2 q,float dist,float width){
 // than on the camera. Edges, satellites and gravity streaks share a seed.
 float ksOxide(vec2 q,float vertical){
  float fall=clamp(-q.y,0.,1.);
- float radius=length(q*vec2(1.,1.28));
+ vec2 smear=vec2(q.x+.28*q.y+.12*sin(q.y*8.),q.y);
+ float radius=length(smear*vec2(1.14,1.48));
  if(radius>1.74)return 0.;
  float pool=noise(q*4.5)*.38+noise(q*13.)*.19+noise(q*49.)*.11;
- float body=1.-smoothstep(.48,.65,radius-pool+.25);
+ float body=1.-smoothstep(.28,.67,radius-1.48*pool+.47);
+ body*=.42+.58*smoothstep(.21,.61,noise(q*vec2(9.,5.))+noise(q*24.)*.22);
+ float brush=length((smear-vec2(.39,.15))*vec2(1.35,3.87));
+ body=max(body,(1.-smoothstep(.24,.76,brush-pool+.26))*.82);
  vec2 dots=q*11.;vec2 cell=floor(dots);
  vec2 local=fract(dots)-vec2(.16+.68*hash(cell),.16+.68*hash(cell+19.));
- float spatter=(1.-smoothstep(.026,.15*hash(cell+2.)+.045,length(local)))*step(.59,hash(cell+3.))*(1.-smoothstep(.45,1.55,radius));
- float track=q.x*14.+.11*noise(q*7.);
+ float spatter=(1.-smoothstep(.026,.15*hash(cell+2.)+.045,length(local)))*step(.47,hash(cell+3.))*(1.-smoothstep(.45,1.55,radius));
+ float track=q.x*10.+.12*noise(q*7.);
  float run=hash(vec2(floor(track),7.));
- float drip=(1.-smoothstep(.035,.12,abs(fract(track)-.5)))*step(.32,run)*step(0.,-q.y)*(1.-smoothstep(.24,.63,abs(q.x)))*(1.-smoothstep(run*1.46,run*1.46+.07,fall-q.y*.22));
+ float drip=(1.-smoothstep(.035,.12,abs(fract(track)-.5)))*step(.15,run)*step(0.,-q.y)*(1.-smoothstep(.24,.63,abs(q.x)))*(1.-smoothstep(run*1.46,run*1.46+.07,fall-q.y*.22));
  return clamp(max(body,max(spatter,vertical*drip))*(.65+.35*noise(q*23.)),0.,1.);
 }
 vec3 ksInteriorFinish(vec3 c,vec3 n,vec3 p,float k,float dist){
@@ -67,9 +71,9 @@ vec3 ksInteriorFinish(vec3 c,vec3 n,vec3 p,float k,float dist){
   }
  }
  if(stain>.001){
-  float density=noise(q*19.)*.35+.65;
-  vec3 oxide=vec3(.236,.027,.016)*density*(.74+.63*c.r);
-  c=mix(c,oxide,min(1.,stain*1.31));
+  float density=(noise(q*19.)*.47+.53)*(.46+1.52*c.r);
+  vec3 oxide=vec3(.182,.023,.015)*density;
+  c=mix(c,oxide,min(.96,stain*1.28));
  }
  return c;
 }

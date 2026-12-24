@@ -134,7 +134,9 @@ if(K>13.5&&K<24.5){
   float edge=abs(dot(normal,normalize(d)));
   float vignette=.75+.25*smoothstep(.02,.52,min(abs(wp.y),abs(3.04-wp.y)));
   lit*=vignette*(.92+.17*edge);
-  lit+=color*vec3(.56,.495,.437)*torch*smoothstep(.782,.968,dot(normalize(d),forward))/(1.+scaledDist*scaledDist*.27);
+  lit+=color*vec3(.64,.571,.492)*torch*smoothstep(.756,.961,dot(normalize(d),forward))/(1.+scaledDist*scaledDist*.185);
+  // Soft flashlight spill for hall landmarks; no ambient lift with lamp off.
+  lit+=color*vec3(.175,.163,.14)*torch*smoothstep(.51,.895,dot(normalize(d),forward))/(1.+scaledDist*scaledDist*.097);
  }
 }if(K>2.5&&K<3.5)lit=mix(color,color*.06,red*step(.25,color.r));if(K>7.5&&K<8.5)lit=color;if(K>12.5&&K<13.5){float paper=.88+.12*noise(wp.xy*22.);lit=color*paper*mix(.40,.86,houseReveal);}if(K>25.5&&K<28.5)lit=ksShedLight(color,normal,d,dist,K,torch,ksFarm,skyAnger);if(K>=29.5&&K<47.5){lit+=color*(vec3(.26,.14,.115)*skyAnger+endingDay*.36+endingRoom*.28);if(K>38.5&&K<39.5)lit+=vec3(.38,.29,.22)*l*pow(noise(wp.xz*vec2(8.,19.)+endingTime*.4),4.);}
 if((K<.5&&ksFarm<.5)||(abs(K-30.)<.45&&abs(normal.y)>.7&&endingDay<.5&&endingRoom<.5)){

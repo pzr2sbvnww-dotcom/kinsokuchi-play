@@ -12,9 +12,13 @@ vec3 ksWetClay(vec3 n,vec3 d,float dist,float k,float lamp,float shadow,float an
  vec3 soil=ksTile(vec2(0.),uv,vec3(.246,.174,.118),dist);
  float h=dot(soil,vec3(.38,.49,.13));
  float wet=clamp(.17+.44*slow+.18*roughPatch+.33*rut+.65*(.21-h),0.,1.);
- float water=smoothstep(.60,.74,slow*.43+coarse*.15+roughPatch*.14+rut*.36+.38*(.2-h));
+ // Water gathers where broken ruts and lower clay patches overlap.
+ float channel=noise(q*vec2(4.5,1.86)+vec2(8.,14.));
+ float pits=noise(q*vec2(14.3,8.6)+roughPatch);
+ float water=smoothstep(.55,.74,slow*.21+coarse*.18+roughPatch*.09+rut*.21+channel*.26+pits*.10+.78*(.19-h));
+ water*=.68+.32*pits;
  vec3 earth=mix(soil*vec3(1.28,1.24,1.19),vec3(.19,.122,.076),.15);
- earth*=mix(1.26,.67,wet)*(.87+.27*roughPatch);
+ earth*=mix(1.15,.68,wet)*(.87+.27*roughPatch);
  vec3 base=ksLinear(ksGroundTint(mix(earth,vec3(.108,.077,.051),water*.81)));
  float nearDetail=(1.-smoothstep(4.,10.,dist))*ksRelief;
  vec2 slope=vec2(0.);
@@ -34,8 +38,8 @@ vec3 ksWetClay(vec3 n,vec3 d,float dist,float k,float lamp,float shadow,float an
  radiance+=ksBRDF(base,n,v,v,rough,0.)*vec3(7.4,6.72,5.65)*beam;
  float streak=pow(facing,4.)*(.35+.65*smoothstep(.12,.36,h));
  float ridge=smoothstep(.245,.43,h)*smoothstep(.18,.59,facing);
- vec3 sheen=vec3(.094,.102,.11)*film*(.11+.57*streak+.49*ridge);
- sheen+=vec3(.116,.136,.146)*water*(.54+.69*pow(facing,3.));
+ vec3 sheen=vec3(.094,.102,.11)*film*(.092+.65*streak+.64*ridge);
+ sheen+=vec3(.102,.113,.119)*water*(.18+.52*pow(facing,3.)+.45*channel*channel+.24*pits);
  radiance+=ksReflection*(beam*sheen+sky*(.0007+.013*water)*(.08+.64*pow(1.-facing,4.)));
  return ksDisplay(radiance/(1.+radiance*.48));
 }
