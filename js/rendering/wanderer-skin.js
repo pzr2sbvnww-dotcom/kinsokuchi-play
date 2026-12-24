@@ -68,10 +68,16 @@ void main(){
  float mottle=sin(R.x*97.+R.z*75.+R.y*34.)*sin(R.z*45.-R.y*53.);
  vec3 base=pow(max(C.rgb,vec3(.003)),vec3(2.2));
  base*=1.+details*(cloth*(grain*.15+warp*.09)+skin*mottle*.025);
- // Variable dermal roughness: a matte broad lobe and small oily highlights.
- float rough=mix(.88,clamp(dermis.b+.045*mottle,.40,.83),skin);rough=mix(rough,.72,hair);rough=mix(rough,.27,ey);rough=mix(rough,.54,step(7.5,mat));
+ // Region masks are in the authored Blender rest space (Z-up, -Y face).
+ float face=skin*smoothstep(1.53,1.60,R.z)*(1.-smoothstep(-.105,-.055,R.y));
+ float forehead=exp(-pow((R.z-1.715)/.037,2.))*exp(-pow(R.x/.057,2.));
+ float nose=exp(-pow((R.z-1.633)/.038,2.))*exp(-pow(R.x/.023,2.));
+ float cheeks=exp(-pow((R.z-1.607)/.035,2.))*exp(-pow((abs(R.x)-.053)/.028,2.));
+ float oil=face*clamp(forehead*.85+nose,0.,1.);
+ // Variable dermal roughness: cheek dryness and narrow T-zone highlights.
+ float rough=mix(.88,clamp(dermis.b+.07*mottle+.06*face*cheeks-oil*.17,.37,.83),skin);rough=mix(rough,.72,hair);rough=mix(rough,.27,ey);rough=mix(rough,.54,step(7.5,mat));
  vec3 tangent=normalize(cross(abs(n.y)>.95?vec3(1.,0.,0.):vec3(0.,1.,0.),n));
- vec3 bitangent=cross(n,tangent);n=normalize(n+tangent*details*(cloth*(grain*.09+warp*.07)+skin*(dermis.r-.5)*.48)+bitangent*details*(cloth*warp*.10+skin*(dermis.g-.5)*.48));
+ vec3 bitangent=cross(n,tangent);n=normalize(n+tangent*details*(cloth*(grain*.09+warp*.07)+skin*(dermis.r-.5)*.65)+bitangent*details*(cloth*warp*.10+skin*(dermis.g-.5)*.65));
  float fall=lamp*ksRoadBeam(dot(normalize(d),forward),dist),nl=max(0.,dot(n,v)),moon=max(0.,dot(n,normalize(vec3(-.45,.82,.25))));
  float a2=pow(rough,4.),den=nl*nl*(a2-1.)+1.,spec=min(.12,.04*a2/(3.14159*max(.0005,den*den))*nl*.17);
  vec3 amb=mix(vec3(.15,.21,.30),vec3(.22,.10,.10),red)*.037;
@@ -79,11 +85,14 @@ void main(){
  if(skin>.5){
   // Linear-light, nonmetallic skin: hydrated surface plus broad dermal scatter.
   float tint=(dermis.a-.5)*details;
-  base*=vec3(1.14+tint*.38,.94+tint*.11,.86-tint*.12);
+  base*=vec3(1.10+tint*.65+face*cheeks*.12,.99+tint*.22-face*cheeks*.04,.94-tint*.19-face*cheeks*.065);
   float a=rough*rough,a2s=a*a,nh=max(.0,nl),dd=nh*nh*(a2s-1.)+1.;
   float D=a2s/max(.002,3.14159*dd*dd);
   float G=nl/(nl*(1.-.5*rough)+.5*rough);
-  float refl=min(.075,.028*D*G*G/max(.11,4.*nl));
+  float refl=min(.12,.031*D*G*G/max(.11,4.*nl));
+  // A thin oily surface lobe is restricted to the forehead/nose, not the whole face.
+  float coat=.028*oil*pow(nl,24.)*(.66+.34*dermis.b);
+  refl+=coat;
   // Wrapped diffuse approximates shallow subsurface scattering; not true SSS.
   float wrap=clamp((nl+.18)/1.18,0.,1.);
   vec3 subsurface=base*vec3(.18,.075,.034)*wrap*(1.-nl);

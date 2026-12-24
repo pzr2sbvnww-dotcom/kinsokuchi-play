@@ -21,6 +21,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
   await model;await page.waitForFunction(()=>!!window.__ksRegistry,{timeout:90000});await page.waitForTimeout(1600);
   const scenes=[
    {name:'face',distance:1.05,pitch:.02,heading:{x:0,z:-1}},
+   {name:'macro',distance:.62,pitch:.02,heading:{x:0,z:-1}},
    {name:'oblique',distance:1.05,pitch:.02,heading:{x:.68,z:-.74}},
    {name:'run',distance:2.8,mode:2,phase:2.1,pitch:-.10},
    {name:'skin-dark',distance:1.05,pitch:.02,lamp:false},
