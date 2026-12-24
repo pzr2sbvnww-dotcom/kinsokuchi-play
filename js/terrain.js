@@ -52,7 +52,7 @@ for(let z0=-36;z0<240;z0+=12){
   if(rockRandom()<.26)continue;
   let zz=z+(rockRandom()-.5)*.32,x=side*(.98+rockRandom()*.42);
   const y=roadHeight(x,zz),r=.018+Math.pow(rockRandom(),2)*.065,h=r*(.37+.38*rockRandom()),a=rockRandom()*Math.PI*2;
-  const cv=.25+rockRandom()*.17,col=[cv,cv*.96,cv*.84];let base=[],top=[];
+  const cv=.20+rockRandom()*.13,col=[cv,cv*.87,cv*.72];let base=[],top=[];
   for(let i=0;i<5;i++){const t=a+i*Math.PI*2/5,rr=r*(.72+.45*rockRandom());base.push([x+Math.cos(t)*rr,y-.012,zz+Math.sin(t)*rr]);top.push([x+Math.cos(t)*rr*.49,y+h*(.68+.32*rockRandom()),zz+Math.sin(t)*rr*.49]);}
   const peak=[x+r*.12,y+h,zz-r*.13];for(let i=0;i<5;i++){const j=(i+1)%5;R.quad(base[i],top[i],top[j],base[j],col,4);R.tri(top[i],peak,top[j],col,4);}
  }

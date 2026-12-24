@@ -60,7 +60,7 @@ jobs:
           jsdir='js-'+version
           css='style-'+version+'.css'
           for src in pathlib.Path('js').rglob('*'):
-              if src.is_file() and (src.suffix=='.js' or src.relative_to('js').as_posix() in {'rendering/assets/wanderer-v4.ksw','rendering/assets/skin-detail.png','rendering/assets/shed-surfaces.png','rendering/assets/shed-normal.png'}):
+              if src.is_file() and (src.suffix=='.js' or src.relative_to('js').as_posix() in {'rendering/assets/wanderer-v5.ksw','rendering/assets/skin-detail.png','rendering/assets/shed-surfaces.png','rendering/assets/shed-normal.png','rendering/assets/wet-clay.png','rendering/assets/hair-film.png'}):
                   dest=root/jsdir/src.relative_to('js')
                   dest.parent.mkdir(parents=True,exist_ok=True)
                   shutil.copyfile(src,dest)
@@ -85,8 +85,8 @@ jobs:
           (root/'index.html').write_text(html,encoding='utf-8')
           (root/'version.txt').write_text(os.environ['GITHUB_SHA']+'\n')
           assert (root/jsdir/'main.js').is_file()
-          assert (root/jsdir/'rendering/assets/wanderer-v4.ksw').is_file()
-          for name in ['skin-detail.png','shed-surfaces.png','shed-normal.png']:
+          assert (root/jsdir/'rendering/assets/wanderer-v5.ksw').is_file()
+          for name in ['skin-detail.png','shed-surfaces.png','shed-normal.png','wet-clay.png','hair-film.png']:
               assert (root/jsdir/'rendering/assets'/name).is_file()
           assert (root/jsdir/'return-yard.js').is_file()
           print('Prepared', len(list(root.rglob('*'))), 'runtime items for', version)

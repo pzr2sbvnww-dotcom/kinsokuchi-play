@@ -36,26 +36,51 @@ export function skinWanderer(mesh,mode,phase,out=new Float32Array(mesh.n*6),matr
  }
  return out;
 }
+export function packHairDirections(mesh){
+ const directions=new Int8Array(mesh.n*4);let head=-1,count=0;
+ for(let i=0;i<mesh.n;i++)directions[i*4+2]=127;
+ for(let i=0;i<mesh.n;){
+  if(mesh.color[i*4+3]!==4){i++;continue;}
+  let end=i;while(end<mesh.n&&mesh.color[end*4+3]===4)end++;
+  if((end-i)%20!==0)throw Error('bad hair tube layout');
+  for(let start=i;start<end;start+=20){
+   const centers=[];
+   for(let r=0;r<5;r++){const c=[0,0,0];for(let j=0;j<4;j++)for(let k=0;k<3;k++)c[k]+=mesh.pos[(start+r*4+j)*3+k]*.25;centers.push(c);}
+   for(let r=0;r<5;r++){
+    const a=centers[Math.max(0,r-1)],b=centers[Math.min(4,r+1)],d=b.map((x,k)=>x-a[k]),len=Math.hypot(...d)||1;
+    for(let j=0;j<4;j++){const v=start+r*4+j;
+     if(mesh.weights[v*4]!==255||head>=0&&mesh.joints[v*4]!==head)throw Error('hair is not rigidly bound to head');
+     head=mesh.joints[v*4];for(let k=0;k<3;k++)directions[v*4+k]=Math.round(127*d[k]/len);}
+   }
+   count++;
+  }
+  i=end;
+ }
+ return {directions,head,count};
+}
 export function createBlenderWanderer(renderer){
  const {gl,shader}=renderer;
  if(typeof gl.getParameter(gl.MAX_VERTEX_ATTRIBS)!=='number'||typeof gl.drawElements!=='function')return null;
- let ready=false,mesh,buf,staticBuf,indexBuf,out,matrices,p,attrs={},u={},lastKey='',skinMap;
+ let ready=false,mesh,buf,staticBuf,indexBuf,out,matrices,p,attrs={},u={},lastKey='',skinMap,hairMap,headBone=0;const headM=new Float32Array(9);
  try{
  p=gl.createProgram();
  gl.attachShader(p,shader(gl.VERTEX_SHADER,`
-attribute vec3 p,n,rest,restNormal;attribute vec4 colorStyle;uniform vec3 eye,origin;uniform float yaw,pitch,aspect,heading;
-varying vec3 N,W,R,RN;varying vec4 C;
-void main(){float c=cos(heading),s=sin(heading);vec3 w=origin+vec3(p.x*c+p.z*s,p.y,-p.x*s+p.z*c);N=vec3(n.x*c+n.z*s,n.y,-n.x*s+n.z*c);W=w;R=rest;RN=restNormal;C=colorStyle;vec3 d=w-eye;float cs=cos(yaw),sn=sin(yaw),cp=cos(pitch),sp=sin(pitch);vec3 v=vec3(d.x*cs-d.z*sn,d.y,d.x*sn+d.z*cs);v=vec3(v.x,v.y*cp-v.z*sp,v.z*cp+v.y*sp);gl_Position=vec4(v.x*1.28/aspect,v.y*1.28,1.0002*v.z-.12,v.z);}
+attribute vec3 p,n,rest,restNormal,fibreDir;attribute vec4 colorStyle;uniform vec3 eye,origin;uniform mat3 hairPose;uniform float yaw,pitch,aspect,heading;
+varying vec3 N,W,R,RN,F;varying vec4 C;
+void main(){float c=cos(heading),s=sin(heading);vec3 w=origin+vec3(p.x*c+p.z*s,p.y,-p.x*s+p.z*c);N=vec3(n.x*c+n.z*s,n.y,-n.x*s+n.z*c);W=w;R=rest;RN=restNormal;vec3 a=hairPose*fibreDir;vec3 f=vec3(a.x,a.z,-a.y);F=vec3(f.x*c+f.z*s,f.y,-f.x*s+f.z*c);C=colorStyle;vec3 d=w-eye;float cs=cos(yaw),sn=sin(yaw),cp=cos(pitch),sp=sin(pitch);vec3 v=vec3(d.x*cs-d.z*sn,d.y,d.x*sn+d.z*cs);v=vec3(v.x,v.y*cp-v.z*sp,v.z*cp+v.y*sp);gl_Position=vec4(v.x*1.28/aspect,v.y*1.28,1.0002*v.z-.12,v.z);}
 `));
  gl.attachShader(p,shader(gl.FRAGMENT_SHADER,`
 precision highp float;
-varying vec3 N,W,R,RN;varying vec4 C;uniform vec3 eye,forward;uniform float lamp,red,blenderSkin,ksSkinReady;uniform sampler2D ksSkinTex;
+varying vec3 N,W,R,RN,F;varying vec4 C;uniform vec3 eye,forward;uniform float lamp,red,blenderSkin,ksSkinReady,ksHairReady;uniform sampler2D ksSkinTex,ksHairTex;
 ${roadNightGLSL}
 void main(){
  vec3 d=W-eye,n=normalize(N),v=-normalize(d);float dist=length(d);
  float mat=C.a*255.,skin=1.-step(.5,mat),hair=step(3.5,mat)*(1.-step(4.5,mat)),ey=step(4.5,mat)*(1.-step(5.5,mat)),cloth=step(.5,mat)*(1.-step(3.5,mat));
  if(dot(n,v)<0.)n=-n;
  float details=1.-smoothstep(2.7,8.5,dist);
+ float scalp=step(8.5,mat);
+ vec3 fibreTex=vec3(.43,.54,.5);
+ if(hair>.5&&ksHairReady>.5)fibreTex=texture2D(ksHairTex,vec2((R.x+R.y*.7)*22.,R.z*11.)).rgb;
  float grain=sin(R.x*285.+R.y*65.)*sin(R.z*310.-R.y*51.),warp=sin(R.x*103.+R.z*42.)*sin(R.z*118.+R.y*53.);
  
  // Rest-space triplanar packing: no seams at joints and no swimming during gait.
@@ -73,9 +98,9 @@ void main(){
  float forehead=exp(-pow(abs(R.z-1.715)/.037,2.))*exp(-pow(abs(R.x)/.057,2.));
  float nose=exp(-pow(abs(R.z-1.633)/.038,2.))*exp(-pow(abs(R.x)/.023,2.));
  float cheeks=exp(-pow(abs(R.z-1.607)/.035,2.))*exp(-pow(abs(abs(R.x)-.053)/.028,2.));
- float oil=face*clamp(forehead*.85+nose,0.,1.);
+ float oil=face*clamp(forehead*.91+nose+.22*cheeks,0.,1.);
  // Variable dermal roughness: cheek dryness and narrow T-zone highlights.
- float rough=mix(.88,clamp(dermis.b+.07*mottle+.06*face*cheeks-oil*.17,.37,.83),skin);rough=mix(rough,.72,hair);rough=mix(rough,.27,ey);rough=mix(rough,.54,step(7.5,mat));
+ float rough=mix(.88,clamp(dermis.b+.07*mottle+.06*face*cheeks-oil*.17,.37,.83),skin);rough=mix(rough,clamp(fibreTex.r,.29,.59),hair);rough=mix(rough,.24,ey);rough=mix(rough,.54,step(7.5,mat));rough=mix(rough,.79,scalp);
  vec3 tangent=normalize(cross(abs(n.y)>.95?vec3(1.,0.,0.):vec3(0.,1.,0.),n));
  vec3 bitangent=cross(n,tangent);n=normalize(n+tangent*details*(cloth*(grain*.09+warp*.07)+skin*(dermis.r-.5)*.65)+bitangent*details*(cloth*warp*.10+skin*(dermis.g-.5)*.65));
  float fall=lamp*ksRoadBeam(dot(normalize(d),forward),dist),nl=max(0.,dot(n,v)),moon=max(0.,dot(n,normalize(vec3(-.45,.82,.25))));
@@ -91,7 +116,12 @@ void main(){
   float G=nl/(nl*(1.-.5*rough)+.5*rough);
   float refl=min(.12,.031*D*G*G/max(.11,4.*nl));
   // A thin oily surface lobe is restricted to the forehead/nose, not the whole face.
-  float coat=.028*oil*pow(nl,24.)*(.66+.34*dermis.b);
+  float oilR=clamp(.24+dermis.b*.16,.24,.41);
+  float oilA=pow(oilR,4.),oilDen=nh*nh*(oilA-1.)+1.;
+  float oilD=oilA/max(.001,3.14159*oilDen*oilDen);
+  float coat=min(.105,.028*oilD*G*G/max(.12,4.*nl))*oil*(.56+.44*dermis.a);
+  // Pore roughness interrupts the clear sebum highlight instead of making
+  // the skin an evenly glossy wax surface.
   refl+=coat;
   // Wrapped diffuse approximates shallow subsurface scattering; not true SSS.
   float wrap=clamp((nl+.18)/1.18,0.,1.);
@@ -99,22 +129,33 @@ void main(){
   lit=base*(amb*(.35+moon*.65)+vec3(2.45,2.19,1.85)*fall*(.045+.955*wrap))
       +vec3(1.,.94,.86)*refl*fall+subsurface*fall;
  }
- float fibre=pow(max(0.,1.-abs(dot(bitangent,v))),12.);
- lit+=vec3(.012,.011,.010)*hair*fibre*fall*nl;
+ if(hair>.5){
+  // Anisotropic two-lobe response around the actual strand's longitudinal
+  // direction. The rest-space film map varies roughness and oil along locks.
+  vec3 axis=normalize(F);float longitudinal=dot(axis,v);
+  float broad=exp(-pow(abs(longitudinal+.12)/.47,2.));
+  float tight=exp(-pow(abs(longitudinal-.06)/mix(.15,.29,rough),2.));
+  float film=fibreTex.g,radial=pow(nl,.85);
+  vec3 diffuse=base*(.90+.22*fibreTex.b)*(amb*.82+vec3(1.25,1.15,.97)*fall*(.095+.905*nl));
+  vec3 shine=(vec3(.028,.022,.017)*broad+vec3(.095,.087,.076)*tight*film)*radial*fall;
+  lit=diffuse+shine;
+ }
  vec3 rgb=pow(max(vec3(0.),lit/(1.+lit*.45)),vec3(.4545));
  float fog=ksRoadFog(dist,W.y);gl_FragColor=vec4(mix(rgb,ksRoadHorizon(red*.38),fog)*blenderSkin,1.);
 
 }
 `));gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));
- for(const n of ['p','n','rest','restNormal','colorStyle'])attrs[n]=gl.getAttribLocation(p,n);
- for(const n of ['eye','origin','yaw','pitch','aspect','heading','forward','lamp','red','blenderSkin','ksSkinReady','ksSkinTex'])u[n]=gl.getUniformLocation(p,n);
+ for(const n of ['p','n','rest','restNormal','colorStyle','fibreDir'])attrs[n]=gl.getAttribLocation(p,n);
+ for(const n of ['eye','origin','yaw','pitch','aspect','heading','forward','lamp','red','blenderSkin','ksSkinReady','ksSkinTex','ksHairReady','ksHairTex','hairPose'])u[n]=gl.getUniformLocation(p,n);
  skinMap=surfaceTexture(gl,new URL('./assets/skin-detail.png',import.meta.url).href,[128,128,150,128],{repeat:true});
- fetch(new URL('./assets/wanderer-v4.ksw',import.meta.url)).then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.arrayBuffer()}).then(buffer=>{
+ hairMap=surfaceTexture(gl,new URL('./assets/hair-film.png',import.meta.url).href,[110,138,128,255],{repeat:true});
+ fetch(new URL('./assets/wanderer-v5.ksw',import.meta.url)).then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.arrayBuffer()}).then(buffer=>{
   mesh=parseWanderer(buffer);out=new Float32Array(mesh.n*6);matrices=new Float32Array(mesh.nb*12);
   buf=gl.createBuffer();staticBuf=gl.createBuffer();indexBuf=gl.createBuffer();
   // Rest-space coordinates + color and material kind; only posed p/n update.
-  const raw=new ArrayBuffer(mesh.n*28),dv=new DataView(raw);
-  for(let i=0;i<mesh.n;i++){for(let k=0;k<3;k++)dv.setFloat32(i*28+k*4,mesh.pos[i*3+k],true);for(let k=0;k<3;k++)dv.setFloat32(i*28+12+k*4,mesh.norm[i*3+k],true);for(let k=0;k<4;k++)dv.setUint8(i*28+24+k,mesh.color[i*4+k]);}
+  const hairData=packHairDirections(mesh);headBone=hairData.head;
+  const raw=new ArrayBuffer(mesh.n*32),dv=new DataView(raw);
+  for(let i=0;i<mesh.n;i++){for(let k=0;k<3;k++)dv.setFloat32(i*32+k*4,mesh.pos[i*3+k],true);for(let k=0;k<3;k++)dv.setFloat32(i*32+12+k*4,mesh.norm[i*3+k],true);for(let k=0;k<4;k++)dv.setUint8(i*32+24+k,mesh.color[i*4+k]);for(let k=0;k<4;k++)dv.setInt8(i*32+28+k,hairData.directions[i*4+k]);}
   gl.bindBuffer(gl.ARRAY_BUFFER,staticBuf);gl.bufferData(gl.ARRAY_BUFFER,new Uint8Array(raw),gl.STATIC_DRAW);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,indexBuf);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,mesh.indices,gl.STATIC_DRAW);
   ready=true;
@@ -132,13 +173,19 @@ void main(){
   for(let i=0;i<gl.getParameter(gl.MAX_VERTEX_ATTRIBS);i++)gl.disableVertexAttribArray(i);
   gl.bindBuffer(gl.ARRAY_BUFFER,buf);for(const [a,offset] of [['p',0],['n',12]]){gl.enableVertexAttribArray(attrs[a]);gl.vertexAttribPointer(attrs[a],3,gl.FLOAT,false,24,offset);}
   gl.bindBuffer(gl.ARRAY_BUFFER,staticBuf);
-  gl.enableVertexAttribArray(attrs.rest);gl.vertexAttribPointer(attrs.rest,3,gl.FLOAT,false,28,0);
-  gl.enableVertexAttribArray(attrs.restNormal);gl.vertexAttribPointer(attrs.restNormal,3,gl.FLOAT,false,28,12);
-  gl.enableVertexAttribArray(attrs.colorStyle);gl.vertexAttribPointer(attrs.colorStyle,4,gl.UNSIGNED_BYTE,true,28,24);
+  gl.enableVertexAttribArray(attrs.rest);gl.vertexAttribPointer(attrs.rest,3,gl.FLOAT,false,32,0);
+  gl.enableVertexAttribArray(attrs.restNormal);gl.vertexAttribPointer(attrs.restNormal,3,gl.FLOAT,false,32,12);
+  gl.enableVertexAttribArray(attrs.colorStyle);gl.vertexAttribPointer(attrs.colorStyle,4,gl.UNSIGNED_BYTE,true,32,24);
+  gl.enableVertexAttribArray(attrs.fibreDir);gl.vertexAttribPointer(attrs.fibreDir,3,gl.BYTE,true,32,28);
   gl.uniform3f(u.eye,...eye);gl.uniform3f(u.origin,x,0,z);gl.uniform1f(u.heading,heading);
   gl.uniform1f(u.yaw,player.yaw);gl.uniform1f(u.pitch,player.pitch);gl.uniform1f(u.aspect,renderer.c.width/renderer.c.height);
   gl.uniform3f(u.forward,Math.sin(player.yaw)*Math.cos(player.pitch),Math.sin(player.pitch),Math.cos(player.yaw)*Math.cos(player.pitch));
   gl.uniform1f(u.lamp,player.lamp?1:0);gl.uniform1f(u.red,red);gl.uniform1f(u.blenderSkin,1);skinMap.bind(0);gl.uniform1i(u.ksSkinTex,0);gl.uniform1f(u.ksSkinReady,skinMap.ready?1:0);
+  hairMap.bind(1);gl.uniform1i(u.ksHairTex,1);gl.uniform1f(u.ksHairReady,hairMap.ready?1:0);
+  // KSW row-major 3x4 -> GLSL column-major 3x3. Hair is rigid to head;
+  // transform exact fibre directions using the same interpolated pose.
+  const j=headBone*12;for(let c=0;c<3;c++)for(let r=0;r<3;r++)headM[c*3+r]=matrices[j+r*4+c];
+  gl.uniformMatrix3fv(u.hairPose,false,headM);gl.activeTexture(gl.TEXTURE0);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,indexBuf);gl.drawElements(gl.TRIANGLES,mesh.ni,gl.UNSIGNED_SHORT,0);
  }
  return {get ready(){return ready},prepare,draw};

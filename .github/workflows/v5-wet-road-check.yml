@@ -1,0 +1,44 @@
+name: Wanderer V5 and wet road candidate
+on:
+  push:
+    branches: [wanderer-v5-wet-road-check]
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Prepare actual candidate and previous-release media
+        run: |
+          git worktree add --detach /tmp/ks-baseline baf1c964debaec2d7eccac3d75ef9019f5df324a
+          curl --fail --location --retry 3 'https://github.com/user-attachments/files/36493185/kinsokuchi-pages-upload.zip' -o /tmp/game-media.zip
+          echo '37d2b634affaebc8d0fde8a20a6ddf5a65fea6ebcad75a01332116763adc00ed  /tmp/game-media.zip' | sha256sum -c -
+          python3 - <<'PY'
+          import pathlib,zipfile
+          for root in [pathlib.Path('.'),pathlib.Path('/tmp/ks-baseline')]:
+              with zipfile.ZipFile('/tmp/game-media.zip') as a:
+                  for p in a.namelist():
+                      if p.endswith('/') or not (p.startswith('images/') or p.startswith('audio/') or p.endswith('.mp3')): continue
+                      path=root/p
+                      if '..' in path.parts or path.exists(): continue
+                      path.parent.mkdir(parents=True,exist_ok=True);path.write_bytes(a.read(p))
+              p=root/'js/main.js';p.write_text(p.read_text()+'\nwindow.__ksRegistry=registry;\n')
+              p=root/'js/runtime.js';p.write_text(p.read_text().replace('ctx.wanderer.drawEnemy()', "ctx.wanderer.drawEnemy(false,'normal',window.__ksHeading||null)"))
+          PY
+      - name: Install Chromium
+        run: |
+          npm install --no-save --no-package-lock playwright@1.62.1
+          npx playwright install --with-deps chromium
+      - name: Verify actual material maps, model, and visual comparison
+        run: |
+          python3 -m http.server 8762 > /tmp/ks-server.log 2>&1 &
+          python3 -m http.server 8763 --directory /tmp/ks-baseline > /tmp/ks-baseline-server.log 2>&1 &
+          node tools/v5-wet-road-browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v5-wet-road-results
+          path: v5-wet-road-results/
+          if-no-files-found: warn
