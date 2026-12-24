@@ -1,4 +1,4 @@
-import {getTuning,tuningGLSL,TUNING_UNIFORMS,bindTuning} from "./stage-tuning.js";
+import {getTuning,tuningGLSL,TUNING_UNIFORMS,bindTuning} from "./stage-tuning.js?v=20261225-v9";
 // Phase-2 rig: lofted anatomical surfaces, per-ring skin weights,
 // projected color from the game's existing front/rear art. No external models.
 // The game still owns position, heading, phase, attacks, and event progression.
@@ -215,7 +215,7 @@ void main(){
  if(mat>1.5&&mat<2.5&&S.x>.28)color=mix(color,vec3(.16,.145,.13),.7);
  if(mat>.5&&mat<1.5&&S.x<-.2)color=mix(color,vec3(.25,.22,.18),.55);
  vec3 d=W-eye,v=-normalize(d),n=normalize(N);if(dot(n,v)<0.)n=-n;
- float dist=length(d),cone=smoothstep(.80,.965,dot(normalize(d),forward)),fall=lamp*ksBrightness*cone/(1.+ksReachDistance(dist)*ksReachDistance(dist)*.041);
+ float dist=length(d),cone=smoothstep(.80,.965,ksFacing(dot(normalize(d),forward))),fall=lamp*ksBrightness*cone/(1.+ksReachDistance(dist)*ksReachDistance(dist)*.041);
  float nl=max(0.,dot(n,v)),moon=max(0.,dot(n,normalize(vec3(-.45,.82,.25))));
  // Material-dependent micro-surface from local UVs (no sliding world noise).
  float skin=step(.5,mat)*(1.-step(1.5,mat)),hair=step(1.5,mat)*(1.-step(2.5,mat)),denim=step(2.5,mat)*(1.-step(3.5,mat)),shoe=step(3.5,mat);

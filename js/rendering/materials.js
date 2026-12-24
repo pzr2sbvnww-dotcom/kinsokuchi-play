@@ -31,7 +31,7 @@ export const roadNightGLSL=`
  // the hotspot stays visible nearby, but beyond the beam the world vanishes.
 float ksRoadBeam(float facing,float dist){
  dist=ksReachDistance(dist);
- float center=smoothstep(.865,.987,facing);
+ float center=smoothstep(.865,.987,ksFacing(facing));
  float reach=1.-smoothstep(11.,28.,dist);
  return center*reach/(1.+dist*dist*.033);
 }

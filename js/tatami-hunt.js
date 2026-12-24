@@ -1,46 +1,46 @@
 import {crawlerMesh} from './rendering/tatami.js';
-import {moveInterior,clearContact} from './interior-collision.js?v=20261217-yard13';
-import {UPSTAIRS_CLOSET as door} from './interior-layout.js?v=20261217-yard13';
+import {clearContact} from './interior-collision.js?v=20261225-v9';
+import {planPath,followPath} from './interior-patrol.js?v=20261225-v9';
+import {UPSTAIRS_CLOSET as door} from './interior-layout.js?v=20261225-v9';
 const clamp=x=>Math.max(0,Math.min(1,x));
-export function spawnTrio(){
- return [0,1,2].map(id=>({id,x:door.x-.68+id*.53,z:door.standZ,y:0,angle:Math.PI,roll:0,gait:id,age:-id*.28}));
+export function spawnTrio(floor=2){
+ return [0,1,2].map(id=>({
+  id,floor,x:floor===2?door.standX:2.48,z:floor===2?.19+id*.69:1.83+id*.36,
+  y:0,angle:floor===2?Math.PI/2:-Math.PI/2,roll:0,gait:id,age:-id*.23-(floor===1?1.6:0),path:[],next:0
+ }));
 }
 export function advanceTrio(pack,P,dt){
  let hit=false;
  for(const a of pack){
-  const t=a.age+=dt;
+  const {id,floor}=a,t=a.age+=dt;
   if(t<0)continue;
   const dx=P.px-a.x,dz=P.pz-a.z,d=Math.hypot(dx,dz)||.001;
-  const beam=(dx*Math.sin(P.yaw)+dz*Math.cos(P.yaw))/d<-.83;
-  const speed=(1.28+.44*Number(P.lamp&&beam)+.27*Number(!!P.run)+.16*Number(beam))*(1+.21*Math.sin(t*4+a.id));
-  const climb=a.id===0?0:clamp((t-.22)/1.38)*clamp((4.4+a.id*.35-t)/1.35);
-  // Cross the cupboard face before rotating onto the underside of the beams.
-  a.roll=a.id===1?climb*Math.PI/2:0;
-  a.tilt=0;
-  if(a.id===2&&t<1.6){
-   a.angle=0;
-   a.tilt=Math.PI*.5*(clamp(climb*3)+clamp((climb-.68)/.32));
-  }else if(a.id===2){
-   if(a.tilted!==true){a.angle=Math.PI;a.tilted=true}
-   a.roll=Math.PI*climb;
+  const beam=(dx*Math.sin(P.yaw)+dz*Math.cos(P.yaw))/d>.83;
+  const speed=(1.24+.35*Number(!!P.lamp&&beam)+.22*Number(!!P.run)+.13*Number(beam))*(1+.17*Math.sin(t*4+id));
+  const climb=floor===2?clamp(t/1.28)*clamp((4.35-t)/1.18):0;
+  a.tilt=0;a.roll=0;a.y=0;
+  if(id===1&&climb>0){
+   // Front of the built-in cupboard, facing south along the wall.
+   a.angle=Math.PI;a.roll=-Math.PI*.5*climb;a.y=1.53*climb;
+   a.x=door.standX-.51*climb;a.z=1.44-.24*t;
+   a.gait+=dt;continue;
   }
-  a.y=climb*(a.id===1?1.4:2.64);
-  if(a.id===2&&t<1.6){
-   a.z=door.standZ+.36*Math.sin(climb*Math.PI);
-   a.gait+=dt;
-  }else if(a.id===1&&climb>0){
-   a.x+=(24.53-a.x)*Math.min(1,dt*5*climb);
-   a.z=Math.max(5.65,a.z-speed*dt*.41);a.gait+=dt;
-   if(climb<.5&&t>2)a.x=Math.min(a.x,24.08+climb*.9);
-  }else if(t>1.65){
-   const delta=Math.atan2(dx,dz)-a.angle;
-   a.angle+=Math.atan2(Math.sin(delta),Math.cos(delta))*Math.min(1,dt*6);
-   const step=Math.min(d,speed*dt);
-   const next=moveInterior(a.x,a.z,step*dx/d,step*dz/d,2);
-   a.gait+=Math.hypot(next.x-a.x,next.z-a.z)*.81;
-   Object.assign(a,next);
-  }else a.gait+=dt*.45;
-  if(t>2.8&&a.y<.85&&d<.89&&clearContact(a.x,a.z,P.px,P.pz,2))hit=true;
+  if(id===2&&climb>0){
+   a.y=2.75*climb;a.roll=Math.PI*climb;
+   a.x=door.standX+Math.max(0,t-1.1)*.85;a.z=1.86;
+   a.gait+=dt;continue;
+  }
+  if(t<(floor===2?1.35:.2)){a.gait+=dt*.42;continue}
+  if(t>=a.next){
+   a.path=planPath(a,{x:P.px,z:P.pz},floor);a.next=t+.23+.027*id;
+  }
+  const result=followPath({x:a.x,z:a.z},a.path,dt*speed,floor),q=result.pos;
+  if(result.moved>.001){
+   const delta=Math.atan2(q.x-a.x,q.z-a.z)-a.angle;
+   a.angle+=Math.atan2(Math.sin(delta),Math.cos(delta))*Math.min(1,dt*8);
+   a.gait+=result.moved*.81;a.x=q.x;a.z=q.z;
+  }
+  if(t>(floor===2?2.8:1.1)&&d<.78&&clearContact(a.x,a.z,P.px,P.pz,floor))hit=true;
  }
  return hit;
 }
