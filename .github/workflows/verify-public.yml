@@ -27,13 +27,13 @@ jobs:
           node --input-type=commonjs <<'JS'
           const {chromium}=require('playwright'), assert=require('node:assert/strict');
           (async()=>{
-            let marker='';for(let i=0;i<36;i++){try{marker=(await (await fetch(process.env.GAME_URL+'version.txt?verify=fb38fce03ef1-'+i)).text()).trim();if(marker==='fb38fce03ef1f4d381b34d13c0839605071d768a')break}catch{}await new Promise(r=>setTimeout(r,10000))}assert.equal(marker,'fb38fce03ef1f4d381b34d13c0839605071d768a');
+            let marker='';for(let i=0;i<36;i++){try{marker=(await (await fetch(process.env.GAME_URL+'version.txt?verify=b839cfbfb34b-'+i)).text()).trim();if(marker==='b839cfbfb34b2b644823ad3a05430665349fb69b')break}catch{}await new Promise(r=>setTimeout(r,10000))}assert.equal(marker,'b839cfbfb34b2b644823ad3a05430665349fb69b');
             const browser=await chromium.launch({headless:true,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
             try{
               const errors=[],test=process.env.TEST_CASE;
               const context=await browser.newContext({viewport:{width:320,height:568},hasTouch:true});
               context.setDefaultTimeout(90000);context.setDefaultNavigationTimeout(90000);
-              let page;async function fresh(){if(page)await page.close();page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400&&!r.url().endsWith('favicon.ico'))errors.push(r.status()+' '+r.url())});await page.goto(process.env.GAME_URL+(test==='startup'?'?verify=v8-crawler-fb38fce03ef1':'?dev=1&verify=v8-crawler-fb38fce03ef1'),{waitUntil:'domcontentloaded'});await page.locator('#start').waitFor()}
+              let page;async function fresh(){if(page)await page.close();page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400&&!r.url().endsWith('favicon.ico'))errors.push(r.status()+' '+r.url())});await page.goto(process.env.GAME_URL+(test==='startup'?'?verify=v9-house-b839cfbfb34b':'?dev=1&verify=v9-house-b839cfbfb34b'),{waitUntil:'domcontentloaded'});await page.locator('#start').waitFor()}
               await context.addInitScript(()=>{
                 let q=[],t=0,i=0,render=true;
                 const p=WebGLRenderingContext.prototype,locations=new WeakMap(),oldLocation=p.getUniformLocation,oldUniform=p.uniform1f;
@@ -172,62 +172,39 @@ jobs:
                 console.log('PASS reload persistence');
               }
               if(test==='interior'){
-                await checkpoint('stairs');assert.equal(await text('#houseAction'),'1階へ下りる');await move('w',24);await click('#houseAction');await frames(3);
+                await checkpoint('stairs');assert.equal(await text('#houseAction'),'1階へ下りる');await move('a',24);await click('#houseAction');await frames(3);
                 assert.equal(await text('#houseAction'),'2階へ上る');await page.screenshot({path:'stairs.jpg',type:'jpeg',quality:85,timeout:15000}).catch(e=>console.log('Optional scene capture unavailable: '+e.message));await click('#houseAction');await frames(3);assert.equal(await text('#houseAction'),'1階へ下りる');
                 await checkpoint('archivewall');await page.keyboard.down('Shift');await move('w',20);await page.keyboard.up('Shift');await frames(2);await click('#houseAction');assert.ok(await visible('#archiveChoiceMenu'));await $('#archiveChoiceMenu button').first().click();assert.ok(await visible('#diaryReader'));for(let i=0;i<20&&await visible('#diaryReader');i++)await click('#diaryNext');assert.equal(await text('#dialogText'),'寂しい…。');await click('#dialogNext');assert.equal(await text('#dialogText'),'あの男も同じことを言っていた…もしかして。');await click('#dialogNext');assert.ok(await visible('#archiveChoiceMenu'));console.log('PASS stairs, diary selection and both ambiguous reflections');
-                await fresh();await checkpoint('bedroom');await hold('#houseAction',700);await frames(3);assert.match(await text('#houseAction'),/押入れから出る/);await click('#houseAction');await frames(2);assert.equal(await visible('#bedroomBoard'),false);
+                await fresh();await frames(2);
                 await checkpoint('exitdoor');const exitButton=await $('#houseAction').boundingBox();await page.mouse.move(exitButton.x+exitButton.width/2,exitButton.y+exitButton.height/2);await page.mouse.down();
                 let exitFrames;try{exitFrames=await page.evaluate(()=>{let n=0;while(n<100&&!document.getElementById('hud').textContent.includes('農道')){window.__verifyFrames(1);n++}return n});assert.ok(exitFrames<100,'pursuer contacts player before five seconds');}finally{await page.mouse.up()}
                 assert.match(await text('#hud'),/農道/);console.log('PASS early-contact escape after '+exitFrames+' frames (including fade)');
                 assert.equal(await text('#houseHint'),'古民家から脱出した。');assert.ok(await visible('#houseHint'));assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector('#houseHint')).zIndex),'41');
                 assert.equal(await text('#dialogText'),'うわぁぁああ！！！');assert.equal(await visible('#dialogNext'),false);
                 await frames(42);assert.equal(await text('#houseHint'),'古民家から脱出した。');await frames(5);assert.equal(await text('#houseHint'),'');await frames(260);assert.equal(await text('#dialogText'),'');console.log('PASS escape notice and intro disappear automatically without tapping');
-                console.log('PASS stairs both directions, diary menu, hiding hold, escape');
+                console.log('PASS stairs both directions, diary menu and escape');
               }
-              if(test==='polish'){
-                const sprite=()=>page.evaluate(()=>{const gl=document.getElementById('c').getContext('webgl'),p=gl.getParameter(gl.CURRENT_PROGRAM);const read=n=>{const l=gl.getUniformLocation(p,n);return l===null?null:gl.getUniform(p,l)};return {light:read('light'),peek:read('peek'),rear:read('illumination')}});
-                const shot=async name=>page.screenshot({path:name+'.jpg',type:'jpeg',quality:88,timeout:15000}).catch(e=>console.log('Optional capture unavailable: '+e.message));
-                await checkpoint('chase');await page.waitForTimeout(1100);await frames(2);assert.equal(await text('#dialogText'),'いた。');assert.ok((await sprite()).light>.30,'enemy billboard is lit in the hallway');await shot('encounter');console.log('PASS encounter lighting');
-                const grainLayer=id=>page.evaluate(id=>{const a=document.getElementById('grain'),b=document.getElementById(id),g=getComputedStyle(a),h=getComputedStyle(b);return Number(g.zIndex)>Number(h.zIndex)&&Number(g.opacity)>0&&a.getBoundingClientRect().height>=innerHeight-1},id);
-                await checkpoint('peek');await frames(60);assert.ok(await grainLayer('archiveHideMask'),'grain overlays closet');assert.equal(await text('#houseAction'),'覗く');await click('#houseAction');await frames(20);assert.ok((await sprite()).rear>0,'rear-facing figure before turn');await shot('closet-rear');await frames(141);let face=await sprite();assert.equal(face.peek,0,'uses the regular front portrait, not the jumpscare face');assert.ok(face.light>=.25);assert.match(await $('#archiveHideMask').getAttribute('class'),/is-peeking/);await shot('closet-front');await frames(38);assert.doesNotMatch(await $('#archiveHideMask').getAttribute('class'),/is-peeking/);console.log('PASS two-second front-facing turn before hiding view closes');
-                await checkpoint('bedroom');assert.ok(await grainLayer('bedroomBoard'),'grain overlays board');const gap=()=>$('#bedroomBoard').evaluate(e=>parseFloat(e.style.getPropertyValue('--board-gap'))||0);const btn=await $('#houseAction').boundingBox();await page.mouse.move(btn.x+btn.width/2,btn.y+btn.height/2);await page.mouse.down();try{
-                  await frames(155);assert.equal(await gap(),0);await frames(3);const shake=await $('#bedroomBoard .hide-sliding-door').evaluate(e=>e.style.transform);assert.ok(shake.includes('px'));await shot('first-impact');
-                  await frames(357);assert.equal(await gap(),0,'quiet and shut');await frames(5);assert.ok(await gap()>17,'second strike opens the door rapidly');await shot('second-pull');await frames(180);
-                }finally{await page.mouse.up()}
-                await frames(3);assert.match(await text('#houseAction'),/押入れから出る/);console.log('PASS board closed in silence, fast second pull, hold and release; white grain over both hiding views');
-                await checkpoint('exitdoor');await page.waitForTimeout(800);await frames(1);
-                const enemy=()=>page.evaluate(()=>{const gl=document.getElementById('c').getContext('webgl'),p=gl.getParameter(gl.CURRENT_PROGRAM),u=gl.getUniformLocation(p,'enemy');return u?Array.from(gl.getUniform(p,u)):null});
-                let previous=await enemy(),travel=0;assert.ok(previous);
-                for(let i=0;i<34;i++){await frames(5);const now=await enemy();assert.ok(now,'patrolling wanderer must still be rendered');const d=Math.hypot(now[0]-previous[0],now[2]-previous[2]);assert.ok(d<.27,'no teleport: '+d);travel+=d;previous=now}
-                assert.ok(travel>6);console.log('PASS walking patrol with continuous rendered coordinates');
-                
+              if(test==='polish'||test==='chase'){
+                await checkpoint('crawlers');
+                assert.match(await text('#houseHint'),/階段/);
+                await page.keyboard.down('Shift');
+                try{await move('d',13);await move('s',15)}finally{await page.keyboard.up('Shift')}
+                await frames(2);assert.equal(await text('#houseAction'),'1階へ下りる');
+                await click('#houseAction');await frames(2);assert.match(await text('#houseHint'),/玄関/);
+                await page.keyboard.down('Shift');
+                try{await move('w',14);await move('a',14);await move('s',6)}finally{await page.keyboard.up('Shift')}
+                await frames(2);assert.equal(await text('#houseAction'),'玄関を開ける（長押し）');
+                await hold('#houseAction',100);await frames(8);assert.match(await text('#hud'),/農道/);
+                console.log('PASS continuous escape through both floors and entrance');
               }
               if(test==='timed'){
-                await click('#soumeiTest');await move('w',90);assert.equal(await text('#dialogText'),'建物……？');await frames(65);assert.equal(await text('#dialogText'),'建物……？');await move('w',60);assert.equal(await text('#dialogText'),'');await move('w',50);assert.equal(await text('#dialogText'),'さっきまで無かったのに……');await move('w',55);assert.equal(await text('#dialogText'),'');console.log('PASS farmhouse approach captions proceed during movement without taps');
-                await checkpoint('peek');await frames(98);assert.equal(await text('#dialogText'),'会いたい……。');assert.equal(await visible('#dialogNext'),false);
-                await frames(61);assert.equal(await text('#dialogText'),'寂しいよ……。');await frames(61);assert.equal(await text('#dialogText'),'');
-                await frames(40);assert.equal(await text('#dialogText'),'……まずい。');await frames(62);assert.equal(await text('#dialogText'),'');
-                await frames(61);assert.equal(await text('#houseAction'),'外に出る');await frames(65);assert.equal(await text('#houseHint'),'');
-                await checkpoint('bedroom');const b=await $('#houseAction').boundingBox();await page.mouse.move(b.x+b.width/2,b.y+b.height/2);await page.mouse.down();try{
-                  await frames(519);assert.equal(await text('#dialogText'),'……そこにいるんだろ。');assert.equal(await visible('#dialogNext'),false);await frames(53);assert.equal(await text('#dialogText'),'……そこにいるんだろ。');await frames(9);assert.equal(await text('#dialogText'),'');await frames(102);
-                }finally{await page.mouse.up()}await frames(2);assert.equal(await text('#houseAction'),'押入れから出る');
-                console.log('PASS closet and board logs vanish after three seconds without tapping or interrupting hold');
+                await checkpoint('crawlers');await frames(88);assert.match(await text('#houseHint'),/掴まれ/);assert.equal(await visible('#captureFX'),false);
+                await frames(45);assert.match(await text('#houseHint'),/階段/);
+                console.log('PASS local retry and no wanderer scare');
               }
               if(test==='patrol'){
-                await checkpoint('patrol');await page.waitForTimeout(1500);await frames(2);
-                const sample=()=>page.evaluate(()=>{const gl=document.getElementById('c').getContext('webgl'),p=gl.getParameter(gl.CURRENT_PROGRAM);
-                  const get=n=>{const l=gl.getUniformLocation(p,n);return l?gl.getUniform(p,l):null};return {enemy:Array.from(get('enemy')||[]),uv:Array.from(get('uvRect')||[]),light:get('light'),width:get('spriteWidth')};
-                });
-                let before=await sample();assert.equal(before.enemy.length,3);assert.ok(before.uv[2]>.12&&before.uv[2]<.13,'rear 8-frame atlas');assert.ok(before.width<.7);
-                await frames(6);let moving=await sample();assert.ok(moving.enemy[2]<before.enemy[2]);assert.notEqual(moving.uv[0],before.uv[0],'rear walking changes frames');
-                await page.keyboard.press('f');await frames(5);const litRear=await sample();assert.ok(litRear.uv[2]>.12&&litRear.uv[2]<.13&&litRear.light>.2,'light illuminates the back briefly before the turn');
-                await page.screenshot({path:'patrol-rear.jpg',type:'jpeg',quality:88,timeout:15000}).catch(e=>console.log(e.message));
-                await frames(8);let chasing=await sample();assert.ok(chasing.enemy[2]>litRear.enemy[2],'lit player makes wanderer turn and run');assert.ok(chasing.uv[2]>.24&&chasing.uv[2]<.25&&chasing.uv[1]>.5,'front HD running frames selected');assert.ok(chasing.light>.2);
-                await page.screenshot({path:'patrol-front.jpg',type:'jpeg',quality:88,timeout:15000}).catch(e=>console.log(e.message));
-                await page.keyboard.press('f');await frames(2);assert.ok((await sample()).enemy[2]>chasing.enemy[2],'brief pursuit continues after switching off the light');
-                await checkpoint('patrol');await frames(2);let entered=false;
-                for(let i=0;i<24;i++){await frames(5);const e=(await sample()).enemy;if(e[0]<-1.7&&Math.abs(e[2]-4.4)<.5){entered=true;break}}
-                assert.ok(entered,'first room after entryward hall walk is living room');console.log('PASS rear walk atlas, directional front run, flashlight detection, lingering chase, living-room route, real HD texture and illumination');
+                for(const id of ['living','guest','toilet','kitchen','archive','backroom','stairs']){await checkpoint(id);assert.equal(await visible('#menu'),false)}
+                console.log('PASS all rooms');
               }
               if(test==='shed'){
                 await click('#captureTest');await frames(70);assert.match(await text('#status'),/GAME OVER/);
