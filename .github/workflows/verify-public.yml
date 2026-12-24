@@ -27,13 +27,13 @@ jobs:
           node --input-type=commonjs <<'JS'
           const {chromium}=require('playwright'), assert=require('node:assert/strict');
           (async()=>{
-            let marker='';for(let i=0;i<36;i++){try{marker=(await (await fetch(process.env.GAME_URL+'version.txt?verify=ee98fa16a439-'+i)).text()).trim();if(marker==='ee98fa16a4399078473156beeab64b3de3fdd874')break}catch{}await new Promise(r=>setTimeout(r,10000))}assert.equal(marker,'ee98fa16a4399078473156beeab64b3de3fdd874');
+            let marker='';for(let i=0;i<36;i++){try{marker=(await (await fetch(process.env.GAME_URL+'version.txt?verify=963690e12251-'+i)).text()).trim();if(marker==='963690e12251a24c0bfbf75deeaa20b8fc38df76')break}catch{}await new Promise(r=>setTimeout(r,10000))}assert.equal(marker,'963690e12251a24c0bfbf75deeaa20b8fc38df76');
             const browser=await chromium.launch({headless:true,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
             try{
               const errors=[],test=process.env.TEST_CASE;
               const context=await browser.newContext({viewport:{width:320,height:568},hasTouch:true});
               context.setDefaultTimeout(90000);context.setDefaultNavigationTimeout(90000);
-              let page;async function fresh(){if(page)await page.close();page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400&&!r.url().endsWith('favicon.ico'))errors.push(r.status()+' '+r.url())});await page.goto(process.env.GAME_URL+(test==='startup'?'?verify=graphics2-ee98fa16a439':'?dev=1&verify=graphics2-ee98fa16a439'),{waitUntil:'domcontentloaded'});await page.locator('#start').waitFor()}
+              let page;async function fresh(){if(page)await page.close();page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400&&!r.url().endsWith('favicon.ico'))errors.push(r.status()+' '+r.url())});await page.goto(process.env.GAME_URL+(test==='startup'?'?verify=wanderer-v3-963690e12251':'?dev=1&verify=wanderer-v3-963690e12251'),{waitUntil:'domcontentloaded'});await page.locator('#start').waitFor()}
               await context.addInitScript(()=>{
                 let q=[],t=0,i=0,render=true;
                 const p=WebGLRenderingContext.prototype,locations=new WeakMap(),oldLocation=p.getUniformLocation,oldUniform=p.uniform1f;
