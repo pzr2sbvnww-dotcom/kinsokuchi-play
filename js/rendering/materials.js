@@ -18,6 +18,9 @@ export const MATERIALS=Object.freeze({
   paper:{kind:18,roughness:.91,metallic:0,ao:.93,transmission:.15},
   fabric:{kind:20,roughness:.92,metallic:0,ao:.88,height:.015},
   steel:{kind:21,roughness:.44,metallic:.65,ao:.9,height:.02},
+  shedGalvanized:{kind:26,roughness:.55,metallic:.65,ao:.86,height:.022},
+  shedTimber:{kind:27,roughness:.84,metallic:0,ao:.80,height:.012},
+  shedTrim:{kind:28,roughness:.60,metallic:.68,ao:.82,height:.006},
 });
 const branches=Object.values(MATERIALS).map(m=>`if(abs(k-${m.kind.toFixed(1)})<.45) s=vec4(${[m.roughness,m.metallic,m.ao,m.height??0].map(x=>x.toFixed(3)).join(',')});`).join('\n');
 export const roadNightGLSL=`

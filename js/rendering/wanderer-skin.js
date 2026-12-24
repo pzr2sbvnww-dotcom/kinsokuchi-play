@@ -1,5 +1,6 @@
 // Blender master, indexed vertex buffers and CPU skinning for WebGL 1.
 // Nothing in this module owns actor movement, AI, collisions, or game events.
+import {surfaceTexture} from "./surface-texture.js";
 import {roadNightGLSL} from "./materials.js";
 export function parseWanderer(buffer){
  const h=new Uint32Array(buffer,0,8),[magic,n,ni,nb,nf,idle,walk,run]=h;
@@ -38,17 +39,17 @@ export function skinWanderer(mesh,mode,phase,out=new Float32Array(mesh.n*6),matr
 export function createBlenderWanderer(renderer){
  const {gl,shader}=renderer;
  if(typeof gl.getParameter(gl.MAX_VERTEX_ATTRIBS)!=='number'||typeof gl.drawElements!=='function')return null;
- let ready=false,mesh,buf,staticBuf,indexBuf,out,matrices,p,attrs={},u={},lastKey='';
+ let ready=false,mesh,buf,staticBuf,indexBuf,out,matrices,p,attrs={},u={},lastKey='',skinMap;
  try{
  p=gl.createProgram();
  gl.attachShader(p,shader(gl.VERTEX_SHADER,`
-attribute vec3 p,n,rest;attribute vec4 colorStyle;uniform vec3 eye,origin;uniform float yaw,pitch,aspect,heading;
-varying vec3 N,W,R;varying vec4 C;
-void main(){float c=cos(heading),s=sin(heading);vec3 w=origin+vec3(p.x*c+p.z*s,p.y,-p.x*s+p.z*c);N=vec3(n.x*c+n.z*s,n.y,-n.x*s+n.z*c);W=w;R=rest;C=colorStyle;vec3 d=w-eye;float cs=cos(yaw),sn=sin(yaw),cp=cos(pitch),sp=sin(pitch);vec3 v=vec3(d.x*cs-d.z*sn,d.y,d.x*sn+d.z*cs);v=vec3(v.x,v.y*cp-v.z*sp,v.z*cp+v.y*sp);gl_Position=vec4(v.x*1.28/aspect,v.y*1.28,1.0002*v.z-.12,v.z);}
+attribute vec3 p,n,rest,restNormal;attribute vec4 colorStyle;uniform vec3 eye,origin;uniform float yaw,pitch,aspect,heading;
+varying vec3 N,W,R,RN;varying vec4 C;
+void main(){float c=cos(heading),s=sin(heading);vec3 w=origin+vec3(p.x*c+p.z*s,p.y,-p.x*s+p.z*c);N=vec3(n.x*c+n.z*s,n.y,-n.x*s+n.z*c);W=w;R=rest;RN=restNormal;C=colorStyle;vec3 d=w-eye;float cs=cos(yaw),sn=sin(yaw),cp=cos(pitch),sp=sin(pitch);vec3 v=vec3(d.x*cs-d.z*sn,d.y,d.x*sn+d.z*cs);v=vec3(v.x,v.y*cp-v.z*sp,v.z*cp+v.y*sp);gl_Position=vec4(v.x*1.28/aspect,v.y*1.28,1.0002*v.z-.12,v.z);}
 `));
  gl.attachShader(p,shader(gl.FRAGMENT_SHADER,`
 precision highp float;
-varying vec3 N,W,R;varying vec4 C;uniform vec3 eye,forward;uniform float lamp,red,blenderSkin;
+varying vec3 N,W,R,RN;varying vec4 C;uniform vec3 eye,forward;uniform float lamp,red,blenderSkin,ksSkinReady;uniform sampler2D ksSkinTex;
 ${roadNightGLSL}
 void main(){
  vec3 d=W-eye,n=normalize(N),v=-normalize(d);float dist=length(d);
@@ -56,17 +57,39 @@ void main(){
  if(dot(n,v)<0.)n=-n;
  float details=1.-smoothstep(2.7,8.5,dist);
  float grain=sin(R.x*285.+R.y*65.)*sin(R.z*310.-R.y*51.),warp=sin(R.x*103.+R.z*42.)*sin(R.z*118.+R.y*53.);
- float pores=sin(R.x*695.+R.y*815.)*sin(R.z*710.+R.y*103.),mottle=sin(R.x*97.+R.z*75.+R.y*34.)*sin(R.z*45.-R.y*53.);
+ 
+ // Rest-space triplanar packing: no seams at joints and no swimming during gait.
+ vec4 dermis=vec4(.5,.5,.59,.5);
+ if(skin>.5&&ksSkinReady>.5){
+  vec3 w=pow(abs(normalize(RN)),vec3(5.));w/=max(.00001,w.x+w.y+w.z);
+  vec3 q=R*11.;
+  dermis=texture2D(ksSkinTex,q.yz)*w.x+texture2D(ksSkinTex,q.xz)*w.y+texture2D(ksSkinTex,q.xy)*w.z;
+ }
+ float mottle=sin(R.x*97.+R.z*75.+R.y*34.)*sin(R.z*45.-R.y*53.);
  vec3 base=pow(max(C.rgb,vec3(.003)),vec3(2.2));
- base*=1.+details*(cloth*(grain*.15+warp*.09)+skin*(pores*.05+mottle*.06));
- float rough=mix(.88,.59+.07*mottle,skin);rough=mix(rough,.72,hair);rough=mix(rough,.27,ey);rough=mix(rough,.54,step(7.5,mat));
+ base*=1.+details*(cloth*(grain*.15+warp*.09)+skin*mottle*.025);
+ // Variable dermal roughness: a matte broad lobe and small oily highlights.
+ float rough=mix(.88,clamp(dermis.b+.045*mottle,.40,.83),skin);rough=mix(rough,.72,hair);rough=mix(rough,.27,ey);rough=mix(rough,.54,step(7.5,mat));
  vec3 tangent=normalize(cross(abs(n.y)>.95?vec3(1.,0.,0.):vec3(0.,1.,0.),n));
- vec3 bitangent=cross(n,tangent);n=normalize(n+tangent*details*(cloth*(grain*.09+warp*.07)+skin*pores*.027)+bitangent*details*cloth*warp*.10);
+ vec3 bitangent=cross(n,tangent);n=normalize(n+tangent*details*(cloth*(grain*.09+warp*.07)+skin*(dermis.r-.5)*.48)+bitangent*details*(cloth*warp*.10+skin*(dermis.g-.5)*.48));
  float fall=lamp*ksRoadBeam(dot(normalize(d),forward),dist),nl=max(0.,dot(n,v)),moon=max(0.,dot(n,normalize(vec3(-.45,.82,.25))));
  float a2=pow(rough,4.),den=nl*nl*(a2-1.)+1.,spec=min(.12,.04*a2/(3.14159*max(.0005,den*den))*nl*.17);
  vec3 amb=mix(vec3(.15,.21,.30),vec3(.22,.10,.10),red)*.037;
  vec3 lit=base*(amb*(.35+moon*.65)+vec3(2.65,2.38,1.98)*fall*(.065+.935*nl))+spec*fall;
- lit+=vec3(.016,.007,.004)*skin*fall*nl*(1.-nl);
+ if(skin>.5){
+  // Linear-light, nonmetallic skin: hydrated surface plus broad dermal scatter.
+  float tint=(dermis.a-.5)*details;
+  base*=vec3(1.14+tint*.38,.94+tint*.11,.86-tint*.12);
+  float a=rough*rough,a2s=a*a,nh=max(.0,nl),dd=nh*nh*(a2s-1.)+1.;
+  float D=a2s/max(.002,3.14159*dd*dd);
+  float G=nl/(nl*(1.-.5*rough)+.5*rough);
+  float refl=min(.075,.028*D*G*G/max(.11,4.*nl));
+  // Wrapped diffuse approximates shallow subsurface scattering; not true SSS.
+  float wrap=clamp((nl+.18)/1.18,0.,1.);
+  vec3 subsurface=base*vec3(.18,.075,.034)*wrap*(1.-nl);
+  lit=base*(amb*(.35+moon*.65)+vec3(2.45,2.19,1.85)*fall*(.045+.955*wrap))
+      +vec3(1.,.94,.86)*refl*fall+subsurface*fall;
+ }
  float fibre=pow(max(0.,1.-abs(dot(bitangent,v))),12.);
  lit+=vec3(.012,.011,.010)*hair*fibre*fall*nl;
  vec3 rgb=pow(max(vec3(0.),lit/(1.+lit*.45)),vec3(.4545));
@@ -74,14 +97,15 @@ void main(){
 
 }
 `));gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));
- for(const n of ['p','n','rest','colorStyle'])attrs[n]=gl.getAttribLocation(p,n);
- for(const n of ['eye','origin','yaw','pitch','aspect','heading','forward','lamp','red','blenderSkin'])u[n]=gl.getUniformLocation(p,n);
+ for(const n of ['p','n','rest','restNormal','colorStyle'])attrs[n]=gl.getAttribLocation(p,n);
+ for(const n of ['eye','origin','yaw','pitch','aspect','heading','forward','lamp','red','blenderSkin','ksSkinReady','ksSkinTex'])u[n]=gl.getUniformLocation(p,n);
+ skinMap=surfaceTexture(gl,new URL('./assets/skin-detail.png',import.meta.url).href,[128,128,150,128],{repeat:true});
  fetch(new URL('./assets/wanderer-v4.ksw',import.meta.url)).then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.arrayBuffer()}).then(buffer=>{
   mesh=parseWanderer(buffer);out=new Float32Array(mesh.n*6);matrices=new Float32Array(mesh.nb*12);
   buf=gl.createBuffer();staticBuf=gl.createBuffer();indexBuf=gl.createBuffer();
   // Rest-space coordinates + color and material kind; only posed p/n update.
-  const raw=new ArrayBuffer(mesh.n*16),dv=new DataView(raw);
-  for(let i=0;i<mesh.n;i++){for(let k=0;k<3;k++)dv.setFloat32(i*16+k*4,mesh.pos[i*3+k],true);for(let k=0;k<4;k++)dv.setUint8(i*16+12+k,mesh.color[i*4+k]);}
+  const raw=new ArrayBuffer(mesh.n*28),dv=new DataView(raw);
+  for(let i=0;i<mesh.n;i++){for(let k=0;k<3;k++)dv.setFloat32(i*28+k*4,mesh.pos[i*3+k],true);for(let k=0;k<3;k++)dv.setFloat32(i*28+12+k*4,mesh.norm[i*3+k],true);for(let k=0;k<4;k++)dv.setUint8(i*28+24+k,mesh.color[i*4+k]);}
   gl.bindBuffer(gl.ARRAY_BUFFER,staticBuf);gl.bufferData(gl.ARRAY_BUFFER,new Uint8Array(raw),gl.STATIC_DRAW);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,indexBuf);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,mesh.indices,gl.STATIC_DRAW);
   ready=true;
@@ -99,12 +123,13 @@ void main(){
   for(let i=0;i<gl.getParameter(gl.MAX_VERTEX_ATTRIBS);i++)gl.disableVertexAttribArray(i);
   gl.bindBuffer(gl.ARRAY_BUFFER,buf);for(const [a,offset] of [['p',0],['n',12]]){gl.enableVertexAttribArray(attrs[a]);gl.vertexAttribPointer(attrs[a],3,gl.FLOAT,false,24,offset);}
   gl.bindBuffer(gl.ARRAY_BUFFER,staticBuf);
-  gl.enableVertexAttribArray(attrs.rest);gl.vertexAttribPointer(attrs.rest,3,gl.FLOAT,false,16,0);
-  gl.enableVertexAttribArray(attrs.colorStyle);gl.vertexAttribPointer(attrs.colorStyle,4,gl.UNSIGNED_BYTE,true,16,12);
+  gl.enableVertexAttribArray(attrs.rest);gl.vertexAttribPointer(attrs.rest,3,gl.FLOAT,false,28,0);
+  gl.enableVertexAttribArray(attrs.restNormal);gl.vertexAttribPointer(attrs.restNormal,3,gl.FLOAT,false,28,12);
+  gl.enableVertexAttribArray(attrs.colorStyle);gl.vertexAttribPointer(attrs.colorStyle,4,gl.UNSIGNED_BYTE,true,28,24);
   gl.uniform3f(u.eye,...eye);gl.uniform3f(u.origin,x,0,z);gl.uniform1f(u.heading,heading);
   gl.uniform1f(u.yaw,player.yaw);gl.uniform1f(u.pitch,player.pitch);gl.uniform1f(u.aspect,renderer.c.width/renderer.c.height);
   gl.uniform3f(u.forward,Math.sin(player.yaw)*Math.cos(player.pitch),Math.sin(player.pitch),Math.cos(player.yaw)*Math.cos(player.pitch));
-  gl.uniform1f(u.lamp,player.lamp?1:0);gl.uniform1f(u.red,red);gl.uniform1f(u.blenderSkin,1);
+  gl.uniform1f(u.lamp,player.lamp?1:0);gl.uniform1f(u.red,red);gl.uniform1f(u.blenderSkin,1);skinMap.bind(0);gl.uniform1i(u.ksSkinTex,0);gl.uniform1f(u.ksSkinReady,skinMap.ready?1:0);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,indexBuf);gl.drawElements(gl.TRIANGLES,mesh.ni,gl.UNSIGNED_SHORT,0);
  }
  return {get ready(){return ready},prepare,draw};
