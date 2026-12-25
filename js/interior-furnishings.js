@@ -1,5 +1,5 @@
-import {ARCHIVE_DESK,ARCHIVE_ITEMS,BEDROOM_CUPBOARD,UPSTAIRS_CLOSET} from './interior-layout.js?v=20261225-v9';
-import {C,M} from './interior-architecture.js?v=20261225-v9';
+import {ARCHIVE_DESK,ARCHIVE_ITEMS,CLOSETS} from './interior-layout.js?v=20261225-v10';
+import {C,M} from './interior-architecture.js?v=20261225-v10';
 // Furniture is modeled as lightweight solid components, not textured billboards.
 // Quarter-turn local frames keep joinery and fronts oriented toward each room.
 export function buildFurnishings({cub,quad,tri}){
@@ -69,30 +69,30 @@ export function buildFurnishings({cub,quad,tri}){
  }
  // Storage room: an aged tansu against the wall, bundled household articles and covered boxes.
  {
-  const F=frame(-4.02,5.45,-1);cabinet(F,2.0,.66,1.32,4);
+  const F=frame(.11,5.63,-1);cabinet(F,2.0,.66,1.32,4);
   for(const [x,w,h,c] of [[-.63,.44,.24,[.26,.20,.135]],[.04,.42,.17,[.27,.24,.18]],[.57,.34,.28,[.19,.165,.13]]]){
    F.B(x,1.38,0,w,h,.37,c,M.wood);F.B(x,1.38+h,0,w+.025,.04,.397,edge,M.wood);
   }
-  const E=frame(-2.72,-.6,2);E.B(0,0,0,1.32,.30,.38,deep);E.B(0,.27,0,1.38,.06,.43,finish);
+  const E=frame(-3.53,-.6,2);E.B(0,0,0,1.32,.30,.38,deep);E.B(0,.27,0,1.38,.06,.43,finish);
   for(let j=0;j<3;j++)E.B(-.31+j*.30,.33,0,.22,.09,.25,cloth,M.cloth);
  }
  // Tea room: low round chabudai, a tea service and two worn zabuton, wall-side cabinetry.
  {
-  const F=frame(-2.23,.62);
+  const F=frame(-4.57,.97);
   for(const x of [-.33,.33])for(const z of [-.25,.25]){
    F.B(x,.082,z,.085,.28,.085,deep);F.B(x,.29,z,.12,.045,.12,timber);
   }
   disc(F,0,.34,0,.565,.062,finish,M.wood,18,1,.78);
   lathe(F,0,.33,0,[[.535,0],[.565,.014],[.565,.057]],edge,M.wood,18,1,.78);
   kettle(F,-.12,.404,-.08,[.23,.225,.175]);cup(F,.22,.405,.08);cup(F,-.30,.405,.12,[.28,.30,.26]);
-  const E=frame(-2.23,.62);cushion(E,.25,-.72,.53,.46,[.23,.25,.20]);cushion(E,-.15,.68,.55,.46,[.29,.23,.20]);
-  const T=frame(-1.38,3.14);cabinet(T,1.38,.34,.75,2);
+  const E=frame(-4.57,.97);cushion(E,.25,-.72,.53,.46,[.23,.25,.20]);cushion(E,-.15,.68,.55,.46,[.29,.23,.20]);
+  const T=frame(-3.28,3.96);cabinet(T,1.38,.34,.75,2);
   // Top returns with a narrow open shelf of displayed bowls.
   T.B(0,.81,.125,1.38,.63,.075,deep);T.B(-.65,.81,0,.07,.63,.33,timber);T.B(.65,.81,0,.07,.63,.33,timber);
   for(const y of [.85,1.15,1.43])T.B(0,y,0,1.38,.042,.36,finish);
   for(let i=0;i<3;i++){bowl(T,-.45+i*.34,.90,-.015,white,.09);cup(T,-.45+i*.34,1.19,.01,[.31,.32,.27])}
   // Old wall clock: octagonal case, face, hands and exposed pendulum.
-  const K=frame(-1.5,3.31);K.B(0,1.41,0,.36,.66,.085,deep);
+  const K=frame(-3.21,4.14);K.B(0,1.41,0,.36,.66,.085,deep);
   K.B(0,1.49,-.055,.26,.24,.025,[.075,.078,.069],M.glass);
   K.B(0,1.515,-.078,.022,.16,.016,metal,M.metal);
   for(let i=0;i<16;i++){const a=i*Math.PI/8,b=(i+1)*Math.PI/8;K.T([0,1.94,-.065],[Math.cos(a)*.18,1.94+Math.sin(a)*.18,-.065],[Math.cos(b)*.18,1.94+Math.sin(b)*.18,-.065],white,M.page)}
@@ -102,7 +102,7 @@ export function buildFurnishings({cub,quad,tri}){
  // Kitchen, fitted against the outer wall. Carved wood drawers, an actual sink recess,
  // ceramic crockery, kettle, stove and a cloth hanging from the counter.
  {
-  const F=frame(2.61,6.47),B=F.B;
+  const F=frame(-4.53,9.46),B=F.B;
   B(0,.05,0,2.54,.84,.73,deep);
   for(const x of [-.82,0,.82]){drawer(F,x,.13,-.38,.75,.42,timber);drawer(F,x,.57,-.38,.75,.28,finish)}
   for(const x of [-1.20,1.20])B(x,.05,-.38,.075,.86,.045,deep);
@@ -130,25 +130,25 @@ export function buildFurnishings({cub,quad,tri}){
  }
  // Small toilet with cistern, ceramic bowl and hand basin.
  {
-  const F=frame(3.96,-.34,2);
+  const F=frame(2.16,-.34,2);
   F.B(0,.23,.35,.5,.56,.19,ceramic,M.ceramic);
   F.B(0,.79,.35,.54,.045,.22,white,M.ceramic);
   lathe(F,0,0,0,[[.16,0],[.13,.21],[.24,.36],[.24,.42],[.185,.42],[.15,.27]],ceramic,M.ceramic,14,1,1.27);
   disc(F,0,.268,0,.152,.008,black,M.glass,14,1,1.27);
-  const T=frame(3.04,-.66,2);
+  const T=frame(1.46,-.66,2);
   T.B(0,0,0,.14,.72,.12,metal,M.metal);T.B(0,.72,0,.59,.13,.41,white,M.ceramic);
   T.B(0,.85,.12,.04,.21,.04,metal,M.metal);T.B(0,1.04,.04,.04,.04,.18,metal,M.metal);
  }
  // Guest tea set and north kitchen dining table.
- for(const [x,z,h,w] of [[-2.25,5.05,.33,1.18],[2.56,4.66,.72,1.35]]){
+ for(const [x,z,h,w] of [[2.26,4.76,.33,1.18],[-4.45,6.34,.72,1.35]]){
   const F=frame(x,z);F.B(0,h,0,w,.06,.84,finish);
   for(const a of [-1,1]){
    for(const b of [-1,1])F.B(a*w*.41,.04,b*.33,.08,h,.08,deep);
-   if(x<0)cushion(F,a*.89,0);else{F.B(a*.42,.33,-.61,.4,.06,.36,timber);F.B(a*.42,0,-.77,.4,.75,.06,deep)}
+   if(x>0)cushion(F,a*.89,0);else{F.B(a*.42,.33,-.61,.4,.06,.36,timber);F.B(a*.42,0,-.77,.4,.75,.06,deep)}
    cup(F,a*.26,h+.06,0);
   }
  }
- cabinet(frame(4.04,5.18,1),1.78,.47,1.62);
+ cabinet(frame(-2.76,8.56,1),1.78,.47,1.62);
  // Bedroom: low bedding on tatami and built-in sliding cupboard, space to dash to it.
  function closet(F,w,d,h){
   const B=F.B;B(0,0,0,w,h,d,deep);
@@ -161,9 +161,9 @@ export function buildFurnishings({cub,quad,tri}){
    B(x-s*w*.16,1.11,-d/2-.09,.065,.095,.012,bronze,M.metal);
   }
  }
- closet(frame(BEDROOM_CUPBOARD.x,BEDROOM_CUPBOARD.z,-1),BEDROOM_CUPBOARD.width,BEDROOM_CUPBOARD.depth,2.58);
+ for(const c of CLOSETS)closet(frame(c.x,c.z,-1),c.width,c.depth,2.62);
  {
-  const F=frame(21.79,5.71);
+  const F=frame(21.79,8.36);
   F.B(0,.085,0,1.53,.064,1.01,[.32,.30,.225],M.cloth);
   F.B(0,.149,0,1.45,.11,.95,[.38,.35,.29],M.cloth);
   F.B(0,.255,.12,1.38,.065,.62,[.27,.255,.24],M.cloth);
@@ -211,22 +211,20 @@ export function buildFurnishings({cub,quad,tri}){
    }
   }
  }
- bookshelf(frame(22.44,.43,1),1.78);
- bookshelf(frame(23.97,5.38,1),1.74);
- closet(frame(15.99,5.49,-1),2.54,.72,2.59);
+ bookshelf(frame(22.23,.48,1),1.78);
+ bookshelf(frame(26.49,7.77,1),1.74);
  // Folded route map in the gap beside the journals.
  const map=frame(20.63,-.28);
  map.B(0,.839,0,.45,.008,.33,paper,M.page);
  for(let i=0;i<9;i++)map.B(-.16+i*.04,.848,.049*Math.sin(i),.043,.004,.012,[.19,.04,.025],M.page);
- closet(frame(UPSTAIRS_CLOSET.x,UPSTAIRS_CLOSET.z,-1),UPSTAIRS_CLOSET.width,UPSTAIRS_CLOSET.depth,2.65);
  // Unlit ceiling fixtures and pull-cords, small cues of past ordinary use.
- for(const [x,z] of [[0,1.55],[0,4.42],[-2.23,.62],[2.56,4.66],[19.4,1.22],[20,5.62]]){
+ for(const [x,z] of [[-1.34,3.55],[2.21,4.82],[-4.57,.97],[-4.45,6.34],[19.4,1.22],[20,7.62]]){
   const F=frame(x,z);F.B(0,2.67,0,.033,.26,.033,black,M.metal);
   lathe(F,0,2.44,0,[[.055,0],[.205,.10],[.17,.18],[.055,.23]],paper,M.paper,8);
   F.B(0,2.35,0,.035,.09,.035,edge,M.wood);
  }
  // Torn calendar leaves and water-darkened backing boards.
- for(const [x,z,w] of [[-1.05,3.341,.38],[3.83,3.34,.45],[19.37,2.605,.62]]){
+ for(const [x,z,w] of [[-5.8,4.151,.38],[3.84,7.70,.45],[19.37,3.55,.62]]){
   const F=frame(x,z);
   F.B(0,1.23,0,w,.69,.018,deep);
   F.B(0,1.90,-.02,w+.05,.04,.045,bronze,M.metal);
@@ -237,11 +235,11 @@ export function buildFurnishings({cub,quad,tri}){
   for(let i=0;i<6;i++)F.B(0,1.57+i*.041,-.035,w*.73,.006,.002,finish,M.paper);
  }
  // Old oil bottles and a chipped stack of bowls.
- const counter=frame(2.61,6.47);
+ const counter=frame(-4.53,9.46);
  for(let i=0;i<3;i++)lathe(counter,-1.06+i*.18,.956,.19,[[.064,0],[.064,.2+i*.03],[.026,.25+i*.03],[.026,.33+i*.03],[0,.33+i*.03]],i===1?bronze:[.14,.19,.12],M.glass,8);
  for(let i=0;i<4;i++)bowl(counter,.91,.956+i*.039,.09,ceramic,.122);
  // Ragged quilt seam and a trail of oxidized drops across the folded cloth.
- const quilt=frame(21.79,5.71);
+ const quilt=frame(21.79,8.36);
  for(let i=0;i<19;i++){
   const x=-.52+i*.052,z=.12+.1*Math.sin(i*.7);
   disc(quilt,x,.321,z,.012+.034*Math.sin(i*3.7)**2,.002,[.16,.033,.019],M.cloth,6,1,.6);

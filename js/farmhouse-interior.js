@@ -1,12 +1,14 @@
-import {groundX,GROUND_SCALE,STAIRS_1,STAIRS_2,ARCHIVE_DESK,UPSTAIRS_CLOSET} from "./interior-layout.js?v=20261225-v9";
-import {buildArchitecture} from "./interior-architecture.js?v=20261225-v9";
-import {buildDebris} from "./interior-debris.js?v=20261225-v9";
-import {buildFurnishings} from "./interior-furnishings.js?v=20261225-v9";
+import {panelGeometry} from './fusuma.js?v=20261225-v10';
+import {C,M} from './interior-architecture.js?v=20261225-v10';
+import {groundX,GROUND_SCALE,STAIRS_1,STAIRS_2,ARCHIVE_DESK,UPSTAIRS_CLOSET} from "./interior-layout.js?v=20261225-v10";
+import {buildArchitecture} from "./interior-architecture.js?v=20261225-v10";
+import {buildDebris} from "./interior-debris.js?v=20261225-v10";
+import {buildFurnishings} from "./interior-furnishings.js?v=20261225-v10";
 // Two-storey farmhouse: central corridor on ground floor, full-width archive upstairs.
 // Geometry and event triggers are separate modules. Scene coordinates: floor 1 x ~0, floor 2 x ~20.
 export const dependencies=['renderer','terrain'];
-export const ENTRY=Object.freeze({x:0,z:1.15,yaw:0,pitch:0});
-export const FLOOR1={stairs:STAIRS_1,living:{x:-2.23,z:.62},guest:{x:-2.25,z:5.05},kitchen:{x:2.56,z:4.66},toilet:{x:3.62,z:.41}};
+export const ENTRY=Object.freeze({x:-1.28,z:.61,yaw:0,pitch:0});
+export const FLOOR1={stairs:STAIRS_1,living:{x:-4.57,z:.97},guest:{x:2.26,z:4.76},kitchen:{x:-4.45,z:6.34},toilet:{x:1.78,z:.41}};
 export const FLOOR2={stairs:STAIRS_2,closet:{x:UPSTAIRS_CLOSET.standX,z:UPSTAIRS_CLOSET.standZ},archive:{x:ARCHIVE_DESK.x,z:ARCHIVE_DESK.z}};
 export function init(ctx){
  const {gl,program}=ctx.renderer,B=ctx.terrain.box;
@@ -35,8 +37,23 @@ export function init(ctx){
  function drawPriest(p){if(!spriteReady)return;gl.useProgram(spriteProgram);gl.bindBuffer(gl.ARRAY_BUFFER,spriteBuffer);const loc=gl.getAttribLocation(spriteProgram,'a');gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,8,0);
  const ax=0,az=3.13,dist=Math.hypot(ax-p.x,az-p.z),aim=((ax-p.x)*Math.sin(p.yaw)+(az-p.z)*Math.cos(p.yaw))/Math.max(.1,dist);gl.uniform1f(spriteUniform.illumination,(.14+(p.lamp&&aim>.945?.68/(1+dist*dist*.48):0)));gl.uniform3f(spriteUniform.anchor,ax,0,az);gl.uniform3f(spriteUniform.eye,p.x,1.65,p.z);gl.uniform1f(spriteUniform.yaw,p.yaw);gl.uniform1f(spriteUniform.pitch,p.pitch);gl.uniform1f(spriteUniform.aspect,ctx.renderer.c.width/ctx.renderer.c.height);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,texture);gl.uniform1i(spriteUniform.tex,0);gl.drawArrays(gl.TRIANGLES,0,6)}
  const reveal=gl.getUniformLocation(program,'houseReveal');
- function draw(floor=1){const {buffer,count}=meshes[floor===2?1:0];gl.useProgram(program);gl.uniform1f(reveal,1);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+ function render({buffer,count}){gl.useProgram(program);gl.uniform1f(reveal,1);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
   for(const [name,size,offset] of [['p',3,0],['n',3,3],['col',3,6],['uv',2,9],['kind',1,11]]){const loc=gl.getAttribLocation(program,name);if(loc>=0){gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,size,gl.FLOAT,false,48,offset*4)}}
   gl.drawArrays(gl.TRIANGLES,0,count)}
+ // Batch the sliding leaves and only upload a new mesh while they move.
+ const panels={buffer:gl.createBuffer(),count:0};let previous='';
+ function draw(floor=1,doors=[]){
+  render(meshes[floor-1]);if(!doors.length)return;
+  const key=floor+':'+doors.map(d=>d.amount).join(',');
+  if(previous!==key){
+   const old=ctx.renderer.arr;ctx.renderer.arr=[];
+   try{
+    panelGeometry(doors,B,M,C);panels.count=ctx.renderer.arr.length/12;
+    gl.bindBuffer(gl.ARRAY_BUFFER,panels.buffer);
+    gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(ctx.renderer.arr),gl.DYNAMIC_DRAW);previous=key;
+   }finally{ctx.renderer.arr=old}
+  }
+  render(panels);
+ }
  return Object.freeze({draw,drawPriest,entry:ENTRY,FLOOR1,FLOOR2});
 }
