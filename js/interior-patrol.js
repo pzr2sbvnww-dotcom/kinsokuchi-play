@@ -1,6 +1,6 @@
 // Two-floor navigation. Build a small walkable grid once from the actual
 // collision plan; route through doors and around furnishings, never teleport.
-import {blocked,moveInterior} from './interior-collision.js?v=20261225-v10';
+import {blocked,moveInterior} from './interior-collision.js?v=20261225-v11';
 const STEP=.25;
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 function navigation(floor){

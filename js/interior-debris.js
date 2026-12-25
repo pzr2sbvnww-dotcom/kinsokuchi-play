@@ -1,8 +1,8 @@
 // Low-profile, deterministic floor litter. Decorative only: never adds collision,
 // covers the stairwell or changes the diary locations. Ground floor uses plan X.
-import {blocked} from './interior-collision.js?v=20261225-v10';
-import {groundX} from './interior-layout.js?v=20261225-v10';
-import {M} from './interior-architecture.js?v=20261225-v10';
+import {blocked} from './interior-collision.js?v=20261225-v11';
+import {groundX} from './interior-layout.js?v=20261225-v11';
+import {M} from './interior-architecture.js?v=20261225-v11';
 export function buildDebris({tri,quad}){
  let seed=341998;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
  // Distinct scattered clusters, including corridors, storage and kitchen.

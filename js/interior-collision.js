@@ -1,5 +1,5 @@
-import {touchesDoor} from "./fusuma.js?v=20261225-v10";
-import {walls,INTERIOR_OBSTACLES_1,INTERIOR_OBSTACLES_2} from './interior-layout.js?v=20261225-v10';
+import {touchesDoor} from "./fusuma.js?v=20261225-v11";
+import {walls,INTERIOR_OBSTACLES_1,INTERIOR_OBSTACLES_2} from './interior-layout.js?v=20261225-v11';
 const obstacles=[[],walls[1].concat(INTERIOR_OBSTACLES_1),walls[2].concat(INTERIOR_OBSTACLES_2)];
 export function blocked(x,z,floor=1,r=.18,doors){
  if(Math.abs(x-(floor===2?20:0))>6.82-r||z<-.79+r||z>9.80-r)return true;

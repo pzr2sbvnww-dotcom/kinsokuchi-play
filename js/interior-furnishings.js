@@ -1,5 +1,5 @@
-import {ARCHIVE_DESK,ARCHIVE_ITEMS,CLOSETS} from './interior-layout.js?v=20261225-v10';
-import {C,M} from './interior-architecture.js?v=20261225-v10';
+import {ARCHIVE_DESK,ARCHIVE_ITEMS,CLOSETS} from './interior-layout.js?v=20261225-v11';
+import {C,M} from './interior-architecture.js?v=20261225-v11';
 // Furniture is modeled as lightweight solid components, not textured billboards.
 // Quarter-turn local frames keep joinery and fronts oriented toward each room.
 export function buildFurnishings({cub,quad,tri}){

@@ -1,4 +1,4 @@
-import {STAIR,walls,openings,rooms} from "./interior-layout.js?v=20261225-v10";
+import {STAIR,walls,openings,rooms} from "./interior-layout.js?v=20261225-v11";
 // Architecture is independent of event state. All coordinates on floor 1 are in the
 // pre-scale plan; floor 2 uses the x+20 scene. Materials 14+ are interior-only.
 export const M=Object.freeze({floor:14,wall:15,tatami:16,wood:17,paper:18,tile:19,cloth:20,metal:21,glass:22,page:23,ceramic:24});
@@ -18,7 +18,7 @@ export function buildArchitecture({cub}){
  const {timber,deep,edge,floor,wall,wall2,paper,tatami}=C;
  for(const f of [1,2]){
   const x=f===1?0:20,b={x0:x-7,x1:x+7,z0:-1,z1:10};
-  const h={...STAIR,x0:x+2.76,x1:x+4.79};
+  const h={...STAIR,x0:x+STAIR.x0-20,x1:x+STAIR.x1-20};
   if(f===1){
    cub(x,-.19,4.5,14,.19,11,floor,M.floor);
    slabAroundOpening(cub,b,h,3.05,.16,deep,M.wood);
@@ -42,8 +42,8 @@ export function buildArchitecture({cub}){
     cub(px,1,pz,w>d?.076:.15,.12,d>w?.076:.15,C.metal,M.metal);
    }
   }
-  for(const z of [1.86,3.61,5.76,7.83,9.78])cub(x,2.77,z,13.86,.28,.18,deep,M.wood);
-  for(const a of [-6.78,-2.4,-.35,2.55,4.98,6.79])cub(x+a,2.86,4.5,.19,.19,10.85,timber,M.wood);
+  for(const z of [1.86,3.61,5.76,7.83,9.78])cub(x+(f===1&&z<3.8?-2.1:0),2.77,z,f===1&&z<3.8?9.66:13.86,.28,.18,deep,M.wood);
+  for(const a of [-6.78,-2.4,-.35,2.55,4.98,6.79])cub(x+a,2.86,f===1&&a>2.7?6.84:4.5,.19,.19,f===1&&a>2.7?6.14:10.85,timber,M.wood);
   for(const a of [-5.36,-3.87,-.76,1.44,4.58,6.06]){
    for(const s of [-1,1]){
     if(s===-1&&a>-2)continue;
@@ -53,19 +53,36 @@ export function buildArchitecture({cub}){
     for(let i=0;i<5;i++)cub(x+a,.95+i*.35,z-s*.05,1.44,.045,.071,timber,M.wood);
    }
   }
-  // The flight rises west from the entrance-side landing on the east hall.
-  const y=f===2?-h.depth:0,step=(h.x1-h.x0)/h.steps;
+  // Same geometry on both floors, translated by one storey. No crossbeam
+  // or balustrade across either entry. The east side rises to the landing.
+  const base=f===2?-h.depth:0,mid=(h.x0+h.x1)/2,half=h.steps/2;
+  const rise=h.depth/h.steps,run=(h.z1-h.turn)/half,landing=base+h.depth/2;
+  cub(mid,landing-.16,(h.turn+h.z0)/2,4,.16,h.turn-h.z0,deep,M.wood);
+  for(let i=0;i<7;i++)cub(mid,landing-.025,h.z0+(i+.5)*(h.turn-h.z0)/7,3.99,.025,(h.turn-h.z0)/7-.008,timber,M.wood);
   for(let i=0;i<h.steps;i++){
-   const top=h.depth*(i+1)/h.steps,u=h.x1-step*(i+.5);
-   cub(u,y,.45,step,top,2.39,deep,M.wood);
-   cub(u,y+top-.053,.45,step+.016,.054,2.39,edge,M.wood);
-   for(const z of [-.67,1.57])cub(u,y+top,z,.066,.74,.066,timber,M.wood);
+   const lower=i<half,dir=lower?-1:1,u=mid-dir;
+   const z=lower?h.z1-(i+.5)*run:h.turn+(i-half+.5)*run;
+   const top=base+(i+1)*rise;
+   cub(u,top-rise-.06,z,1.99,rise+.01,run+.002,deep,M.wood);
+   cub(u,top-.054,z,1.99,.054,run+.013,timber,M.wood);
+   cub(u,top-.045,z-dir*run/2,1.99,.042,.035,edge,M.wood);
+   for(const side of [-1,1]){
+    const post=u+side*.925;
+    cub(post,top,z,.063,.86,.063,deep,M.wood);
+    cub(post,top+.82,z,.096,.086,run+.013,edge,M.wood);
+   }
   }
   if(f===2){
-   cub(23.77,-3.19,.45,2.08,.14,2.43,floor,M.floor);
-   for(const z of [-.78,1.7])cub(23.77,-3.05,z,2.1,3.05,.07,wall,M.wall);
-   cub(22.73,-3.05,.45,.07,3.05,2.48,wall2,M.wall);
-   cub(24.79,0,.45,.11,.87,2.43,deep,M.wood);
+   cub(mid,base-.14,(h.z0+h.z1)/2,4,.14,h.z1-h.z0,floor,M.floor);
+   for(const side of [-1,1])cub(mid+side*2,base,1.47,.09,h.depth,4.5,wall,M.wall);
+   cub(mid,base,h.z0,4,h.depth,.08,wall2,M.wall);
+   // Guard only the open drop above the lower flight.
+   cub(mid+1,0,h.z1,2,.095,.10,deep,M.wood);
+   for(let i=0;i<=8;i++)cub(mid+i*.25,0,h.z1,.066,.9,.066,timber,M.wood);
+   cub(mid+1,.87,h.z1,2.04,.10,.11,edge,M.wood);
+  }else{
+   cub(mid-1,0,h.z1,2,3.05,.09,wall2,M.wall);
+   cub(mid,0,(h.z1+h.turn)/2,.063,h.depth/2,h.z1-h.turn,deep,M.wood);
   }
  }
  for(const [x,z,w,d] of rooms){

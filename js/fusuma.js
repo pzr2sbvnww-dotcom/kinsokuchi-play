@@ -1,4 +1,4 @@
-import {openings} from './interior-layout.js?v=20261225-v10';
+import {openings} from './interior-layout.js?v=20261225-v11';
 
 // Each leaf recedes into its wall pocket. Use the current aperture for collisions.
 export function createDoors(){
