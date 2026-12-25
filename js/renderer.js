@@ -12,7 +12,7 @@ export const dependencies = ["dom"];
 export function init(ctx){
 const c=ctx.dom.$('c'),gl=c.getContext('webgl',{alpha:false,antialias:true});if(!gl){ctx.dom.$('status').textContent='WebGLが利用できません。Safariで開いてください。';throw Error('WebGL unavailable')}
 const vs=`attribute vec3 p;attribute vec3 n;attribute vec3 col;attribute vec2 uv;attribute float kind;uniform vec3 eye;uniform float yaw,pitch,aspect,ksFarm,ksTime,ksQuality,ksRelief;varying vec3 wp,N,C;varying vec2 T;varying float K;void main(){wp=p;N=n;C=col;T=uv;K=kind;if(ksFarm>.5&&kind<.5){wp.y=p.y*ksRelief;N=normalize(vec3(n.x*ksRelief,n.y,n.z*ksRelief));}if(ksFarm>.5&&abs(kind-1.)<.45&&p.y<1.5&&abs(p.x)<17.){float height=max(0.,p.y+.2);float wind=sin(p.z*.82+p.x*.65+ksTime*1.9)+.4*sin(p.z*2.4-ksTime*2.7);wp.x+=wind*height*height*.06;wp.z+=wind*height*height*.023;}vec3 d=wp-eye;float cs=cos(yaw),sn=sin(yaw),cp=cos(pitch),sp=sin(pitch);vec3 v=vec3(d.x*cs-d.z*sn,d.y,d.x*sn+d.z*cs);v=vec3(v.x,v.y*cp-v.z*sp,v.z*cp+v.y*sp);gl_Position=vec4(v.x*1.28/aspect,v.y*1.28,1.0002*v.z-.12,v.z);}`;
-const fs=`precision highp float;varying vec3 wp,N,C;varying vec2 T;varying float K;uniform vec3 eye,forward;uniform float lamp,red,houseReveal,skyAnger,ksFarm,ksQuality,ksTime,ksShedVisible;uniform sampler2D endingMaterials,endingProps,endingEye,endingRift;uniform float endingMaterialsReady,endingPropsReady,endingEyeReady,endingRiftReady,endingTime,endingDay,endingRoom;float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
+const fs=`precision highp float;varying vec3 wp,N,C;varying vec2 T;varying float K;uniform vec3 eye,forward;uniform vec2 roadJoin;uniform float lamp,red,houseReveal,skyAnger,ksFarm,ksQuality,ksTime,ksShedVisible;uniform sampler2D endingMaterials,endingProps,endingEye,endingRift;uniform float endingMaterialsReady,endingPropsReady,endingEyeReady,endingRiftReady,endingTime,endingDay,endingRoom;float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
 ${shadowGLSL}
 ${tuningGLSL}
 ${materialGLSL}
@@ -21,6 +21,7 @@ ${woodPoleGLSL}
 ${wetRoadGLSL}
 ${shedGLSL}
 void main(){
+ if(roadJoin.x!=0.&&wp.z*roadJoin.x>roadJoin.y)discard;
  // The impossible shed is spawned after the chase. Mask only plants inside
  // its footprint while it exists; the original terrain is otherwise intact.
  if(ksShedVisible>.5&&abs(K-1.)<.45&&wp.x>1.66&&wp.x<5.24&&wp.z>-24.24&&wp.z<-19.76)discard;

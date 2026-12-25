@@ -138,7 +138,7 @@ for(let z=-36;z<240;z+=12){
 const count=first(),buf=gl.createBuffer();
 gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(R.arr),gl.STATIC_DRAW);R.arr=null;
 for(let [name,size,offset] of [['p',3,0],['n',3,3],['col',3,6],['uv',2,9],['kind',1,11]]){let loc=gl.getAttribLocation(R.program,name);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,size,gl.FLOAT,false,48,offset*4)}
-let U={};for(let n of ['eye','yaw','pitch','aspect','forward','lamp','red','skyAnger'])U[n]=gl.getUniformLocation(R.program,n);
+let U={};for(let n of ['eye','yaw','pitch','aspect','forward','lamp','red','skyAnger','roadJoin'])U[n]=gl.getUniformLocation(R.program,n);
 function visibleRange(list,z,distance){
  const nearby=list.filter(c=>Math.abs(c.z-z)<=distance+6);
  if(!nearby.length)return [];

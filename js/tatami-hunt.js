@@ -1,15 +1,15 @@
 import {crawlerMesh} from './rendering/tatami.js';
-import {clearContact} from './interior-collision.js?v=20261225-v9';
-import {planPath,followPath} from './interior-patrol.js?v=20261225-v9';
-import {UPSTAIRS_CLOSET as door} from './interior-layout.js?v=20261225-v9';
+import {clearContact} from './interior-collision.js?v=20261225-v10';
+import {planPath,followPath} from './interior-patrol.js?v=20261225-v10';
+import {UPSTAIRS_CLOSET as door} from './interior-layout.js?v=20261225-v10';
 const clamp=x=>Math.max(0,Math.min(1,x));
 export function spawnTrio(floor=2){
  return [0,1,2].map(id=>({
-  id,floor,x:floor===2?door.standX:2.48,z:floor===2?.19+id*.69:1.83+id*.36,
-  y:0,angle:floor===2?Math.PI/2:-Math.PI/2,roll:0,gait:id,age:-id*.23-(floor===1?1.6:0),path:[],next:0
+  id,floor,x:floor===2?door.standX:5.22+id*.52,z:floor===2?.19+id*.69:.25+id*.36,
+  y:0,angle:floor===2?Math.PI/2:0,roll:0,gait:id,age:-id*.23-(floor===1?1.6:0),path:[],next:0
  }));
 }
-export function advanceTrio(pack,P,dt){
+export function advanceTrio(pack,P,dt,doors){
  let hit=false;
  for(const a of pack){
   const {id,floor}=a,t=a.age+=dt;
@@ -34,13 +34,13 @@ export function advanceTrio(pack,P,dt){
   if(t>=a.next){
    a.path=planPath(a,{x:P.px,z:P.pz},floor);a.next=t+.23+.027*id;
   }
-  const result=followPath({x:a.x,z:a.z},a.path,dt*speed,floor),q=result.pos;
+  const result=followPath({x:a.x,z:a.z},a.path,dt*speed,floor,doors),q=result.pos;
   if(result.moved>.001){
    const delta=Math.atan2(q.x-a.x,q.z-a.z)-a.angle;
    a.angle+=Math.atan2(Math.sin(delta),Math.cos(delta))*Math.min(1,dt*8);
    a.gait+=result.moved*.81;a.x=q.x;a.z=q.z;
   }
-  if(t>(floor===2?2.8:1.1)&&d<.78&&clearContact(a.x,a.z,P.px,P.pz,floor))hit=true;
+  if(t>(floor===2?2.8:1.1)&&d<.78&&clearContact(a.x,a.z,P.px,P.pz,floor,0,doors))hit=true;
  }
  return hit;
 }

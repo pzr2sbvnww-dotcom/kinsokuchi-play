@@ -1,4 +1,4 @@
-import {STAIR,walls,openings,rooms} from "./interior-layout.js?v=20261225-v9";
+import {STAIR,walls,openings,rooms} from "./interior-layout.js?v=20261225-v10";
 // Architecture is independent of event state. All coordinates on floor 1 are in the
 // pre-scale plan; floor 2 uses the x+20 scene. Materials 14+ are interior-only.
 export const M=Object.freeze({floor:14,wall:15,tatami:16,wood:17,paper:18,tile:19,cloth:20,metal:21,glass:22,page:23,ceramic:24});
@@ -17,16 +17,16 @@ export function slabAroundOpening(cub,b,hole,y,t,color,k){
 export function buildArchitecture({cub}){
  const {timber,deep,edge,floor,wall,wall2,paper,tatami}=C;
  for(const f of [1,2]){
-  const x=f===1?0:20,b={x0:x-4.5,x1:x+4.5,z0:-1,z1:7};
-  const h={...STAIR,x0:x+2.9,x1:x+4.25};
+  const x=f===1?0:20,b={x0:x-7,x1:x+7,z0:-1,z1:10};
+  const h={...STAIR,x0:x+2.76,x1:x+4.79};
   if(f===1){
-   cub(x,-.19,3,9,.19,8,floor,M.floor);
+   cub(x,-.19,4.5,14,.19,11,floor,M.floor);
    slabAroundOpening(cub,b,h,3.05,.16,deep,M.wood);
   }else{
    slabAroundOpening(cub,b,h,-.18,.18,floor,M.floor);
-   cub(x,3.05,3,9,.17,8,deep,M.wood);
+   cub(x,3.05,4.5,14,.17,11,deep,M.wood);
   }
-  const boundaries=[[x-4.5,3,.17,8],[x+4.5,3,.17,8],[x,-1,9,.17],[x,7,9,.17]];
+  const boundaries=[[x-7,4.5,.17,11],[x+7,4.5,.17,11],[x,-1,14,.17],[x,10,14,.17]];
   for(const [a,z,w,d] of [...boundaries,...walls[f]]){
    cub(a,0,z,w,3.05,d,w>d?wall2:wall,M.wall);
    for(const [y,t,l,c] of [[.01,.16,.07,deep],[.17,.72,.018,timber],[.89,.105,.06,edge],[2.74,.22,.08,deep]])
@@ -42,41 +42,42 @@ export function buildArchitecture({cub}){
     cub(px,1,pz,w>d?.076:.15,.12,d>w?.076:.15,C.metal,M.metal);
    }
   }
-  for(const z of [-.75,1.05,3.29,5.26,6.79])cub(x,2.77,z,8.85,.28,.18,deep,M.wood);
-  for(const a of [-4.29,-.56,2.76,4.38])cub(x+a,2.86,3,.19,.19,7.87,timber,M.wood);
-  for(const a of [-3.04,-1.46,1.34,3.11]){
+  for(const z of [1.86,3.61,5.76,7.83,9.78])cub(x,2.77,z,13.86,.28,.18,deep,M.wood);
+  for(const a of [-6.78,-2.4,-.35,2.55,4.98,6.79])cub(x+a,2.86,4.5,.19,.19,10.85,timber,M.wood);
+  for(const a of [-5.36,-3.87,-.76,1.44,4.58,6.06]){
    for(const s of [-1,1]){
-    if(s===-1&&a>0)continue;
-    const z=3+3.857*s;
+    if(s===-1&&a>-2)continue;
+    const z=4.5+5.357*s;
     cub(x+a,.99,z,1.36,1.32,.06,paper,M.paper);
     for(let i=-2;i<=2;i++)cub(x+a+i*.34,.94,z-s*.05,.04,1.44,.065,timber,M.wood);
     for(let i=0;i<5;i++)cub(x+a,.95+i*.35,z-s*.05,1.44,.045,.071,timber,M.wood);
    }
   }
-  const y=f===2?-h.depth:0,step=(h.z1-h.z0)/h.steps;
+  // The flight rises west from the entrance-side landing on the east hall.
+  const y=f===2?-h.depth:0,step=(h.x1-h.x0)/h.steps;
   for(let i=0;i<h.steps;i++){
-   const top=h.depth*(i+1)/h.steps,z=h.z0+step*(i+.5);
-   cub(x+3.58,y,z,1.35,top,step,deep,M.wood);
-   cub(x+3.58,y+top-.053,z,1.35,.054,step+.034,edge,M.wood);
-   for(const a of [2.94,4.21])cub(x+a,y+top,z,.066,.74,.066,timber,M.wood);
+   const top=h.depth*(i+1)/h.steps,u=h.x1-step*(i+.5);
+   cub(u,y,.45,step,top,2.39,deep,M.wood);
+   cub(u,y+top-.053,.45,step+.016,.054,2.39,edge,M.wood);
+   for(const z of [-.67,1.57])cub(u,y+top,z,.066,.74,.066,timber,M.wood);
   }
   if(f===2){
-   cub(23.58,-3.19,2.1,1.42,.14,1.56,floor,M.floor);
-   for(const a of [22.87,24.3])cub(a,-3.05,2.1,.07,3.05,1.47,wall,M.wall);
-   cub(23.58,-3.05,1.33,1.45,3.05,.09,wall2,M.wall);
-   cub(23.58,0,1.32,1.43,.87,.11,deep,M.wood);
+   cub(23.77,-3.19,.45,2.08,.14,2.43,floor,M.floor);
+   for(const z of [-.78,1.7])cub(23.77,-3.05,z,2.1,3.05,.07,wall,M.wall);
+   cub(22.73,-3.05,.45,.07,3.05,2.48,wall2,M.wall);
+   cub(24.79,0,.45,.11,.87,2.43,deep,M.wood);
   }
  }
  for(const [x,z,w,d] of rooms){
-  const nx=w>5?4:2,nz=d>4?3:2;
+  const nx=Math.ceil(w/2.25),nz=Math.ceil(d/1.65);
   for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){
    const a=x-w/2+(i+.5)*w/nx,b=z-d/2+(j+.5)*d/nz;
    cub(a,.01,b,w/nx-.005,.055,d/nz-.005,deep,M.wood);
    cub(a,.065,b,w/nx-.067,.014,d/nz-.064,tatami,M.tatami);
   }
  }
- cub(1,.008,-.4,2.9,.025,1,C.tile,M.tile);cub(1,.02,.13,2.9,.08,.12,edge,M.wood);
- cub(1,0,-.84,2.63,2.43,.08,deep,M.wood);
- for(let i=-6;i<=6;i++)cub(1+i*.21,.02,-.774,.032,2.38,.052,timber,M.wood);
- cub(1,1.16,-.71,.24,.075,.05,C.metal,M.metal);
+ cub(-.79,.008,-.4,2.9,.025,1,C.tile,M.tile);cub(-.79,.02,.13,2.9,.08,.12,edge,M.wood);
+ cub(-.79,0,-.84,2.63,2.43,.08,deep,M.wood);
+ for(let i=-6;i<=6;i++)cub(-.79+i*.21,.02,-.774,.032,2.38,.052,timber,M.wood);
+ cub(-.79,1.16,-.71,.24,.075,.05,C.metal,M.metal);
 }
