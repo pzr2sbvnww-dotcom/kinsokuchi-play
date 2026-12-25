@@ -1,9 +1,9 @@
-import {panelGeometry} from './fusuma.js?v=20261225-v10';
-import {C,M} from './interior-architecture.js?v=20261225-v10';
-import {groundX,GROUND_SCALE,STAIRS_1,STAIRS_2,ARCHIVE_DESK,UPSTAIRS_CLOSET} from "./interior-layout.js?v=20261225-v10";
-import {buildArchitecture} from "./interior-architecture.js?v=20261225-v10";
-import {buildDebris} from "./interior-debris.js?v=20261225-v10";
-import {buildFurnishings} from "./interior-furnishings.js?v=20261225-v10";
+import {panelGeometry} from './fusuma.js?v=20261225-v11';
+import {C,M} from './interior-architecture.js?v=20261225-v11';
+import {groundX,GROUND_SCALE,STAIRS_1,STAIRS_2,ARCHIVE_DESK,UPSTAIRS_CLOSET} from "./interior-layout.js?v=20261225-v11";
+import {buildArchitecture} from "./interior-architecture.js?v=20261225-v11";
+import {buildDebris} from "./interior-debris.js?v=20261225-v11";
+import {buildFurnishings} from "./interior-furnishings.js?v=20261225-v11";
 // Two-storey farmhouse: central corridor on ground floor, full-width archive upstairs.
 // Geometry and event triggers are separate modules. Scene coordinates: floor 1 x ~0, floor 2 x ~20.
 export const dependencies=['renderer','terrain'];

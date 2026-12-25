@@ -1,6 +1,6 @@
 import {initTuning,stageKey,setActiveStage,installTuningPanel} from './rendering/stage-tuning.js?v=20261225-v9';
 import {moveYard,reachedJunction} from './return-yard.js?v=20261217-patrol20';
-import {RETURN_SPEED,RETURN_RUN_MULTIPLIER,returnSpawn,yardView,drawApproach} from './return-road.js?v=20261225-v10';
+import {RETURN_SPEED,RETURN_RUN_MULTIPLIER,returnSpawn,yardView,drawApproach} from './return-road.js?v=20261225-v11';
 // Feature owns its private state. Only the API below is shared.
 export const dependencies = ["audio-system","dialogue","dom","player-state","renderer","shed-event","shed-geometry","soumei","story","terrain","wanderer","interior-event","scene-transition","ending-controller","ending-landscape","return-yard"];
 export function init(ctx){

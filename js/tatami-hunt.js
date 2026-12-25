@@ -1,11 +1,11 @@
-import {crawlerMesh} from './rendering/tatami.js';
-import {clearContact} from './interior-collision.js?v=20261225-v10';
-import {planPath,followPath} from './interior-patrol.js?v=20261225-v10';
-import {UPSTAIRS_CLOSET as door} from './interior-layout.js?v=20261225-v10';
+import {crawlerMesh} from './rendering/tatami.js?v=20261225-v11';
+import {clearContact} from './interior-collision.js?v=20261225-v11';
+import {planPath,followPath} from './interior-patrol.js?v=20261225-v11';
+import {UPSTAIRS_CLOSET as door} from './interior-layout.js?v=20261225-v11';
 const clamp=x=>Math.max(0,Math.min(1,x));
 export function spawnTrio(floor=2){
  return [0,1,2].map(id=>({
-  id,floor,x:floor===2?door.standX:5.22+id*.52,z:floor===2?.19+id*.69:.25+id*.36,
+  id,floor,x:floor===2?door.standX:5.25+id*.52,z:floor===2?.19+id*.69:4.02+id*.28,
   y:0,angle:floor===2?Math.PI/2:0,roll:0,gait:id,age:-id*.23-(floor===1?1.6:0),path:[],next:0
  }));
 }
@@ -38,31 +38,20 @@ export function advanceTrio(pack,P,dt,doors){
   if(result.moved>.001){
    const delta=Math.atan2(q.x-a.x,q.z-a.z)-a.angle;
    a.angle+=Math.atan2(Math.sin(delta),Math.cos(delta))*Math.min(1,dt*8);
-   a.gait+=result.moved*.81;a.x=q.x;a.z=q.z;
+   a.gait+=result.moved*.72+dt*.13;a.x=q.x;a.z=q.z;
   }
   if(t>(floor===2?2.8:1.1)&&d<.78&&clearContact(a.x,a.z,P.px,P.pz,floor,0,doors))hit=true;
  }
  return hit;
 }
-// Stream all three in a single world-material pass, capped at 20 poses/sec.
+// Stream all three in a single world-material pass, up to 30 poses/sec.
 export function createTrioDraw(R){
  const {gl,program}=R,buf=gl.createBuffer();
  let frame,pack,count;
  // One preallocated interleaved buffer, no per-triangle GL calls.
  let data=new Float32Array(3*3950*36),cursor=0;
- function triangle(a,b,c,color,...uv){
-  const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],ex=c[0]-a[0],ey=c[1]-a[1],ez=c[2]-a[2];
-  const nx=dy*ez-dz*ey,ny=dz*ex-dx*ez,nz=dx*ey-dy*ex,l=Math.hypot(nx,ny,nz)||1;
-  if(cursor+36>data.length){const next=new Float32Array(data.length*2);next.set(data);data=next}
-  let k=0;for(const p of [a,b,c]){
-   data[cursor++]=p[0];data[cursor++]=p[1];data[cursor++]=p[2];
-   data[cursor++]=nx/l;data[cursor++]=ny/l;data[cursor++]=nz/l;
-   data[cursor++]=color[0];data[cursor++]=color[1];data[cursor++]=color[2];
-   data[cursor++]=uv[k++];data[cursor++]=uv[k++];data[cursor++]=51;
-  }
- }
  return actors=>{
-  const tick=Math.floor(actors[0].age*20);
+  const tick=Math.floor(actors[0].age*(R.quality?.level===0?20:30));
   gl.useProgram(program);gl.bindBuffer(gl.ARRAY_BUFFER,buf);
   if(pack!==actors||tick!==frame){
    pack=actors;frame=tick;
@@ -71,12 +60,21 @@ export function createTrioDraw(R){
     if(a.age<0)continue;
     const c=Math.cos(a.angle),s=Math.sin(a.angle),u=Math.cos(a.roll),v=Math.sin(a.roll);
     const ct=Math.cos(a.tilt||0),st=Math.sin(a.tilt||0);
-    function world([x,h,f]){
-     const y=h*ct+f*st,z=f*ct-h*st;
-     const lateral=x*u+y*v;
-     return [a.x+c*lateral+s*z,a.y+y*u-x*v+.025,a.z+c*z-s*lateral];
+    function vertex(p,n,col,tx,ty,k){
+     for(let i=0;i<2;i++){
+      const q=i?n:p,x=q[0],y=q[1]*ct+q[2]*st,z=q[2]*ct-q[1]*st;
+      const lateral=x*u+y*v;
+      data[cursor++]=(i?0:a.x)+c*lateral+s*z;
+      data[cursor++]=(i?0:a.y+.025)+y*u-x*v;
+      data[cursor++]=(i?0:a.z)+c*z-s*lateral;
+     }
+     data[cursor++]=col[0];data[cursor++]=col[1];data[cursor++]=col[2];
+     data[cursor++]=tx;data[cursor++]=ty;data[cursor++]=k;
     }
-    crawlerMesh(a.id,a.gait,(p,q,r,color,...uv)=>triangle(world(p),world(q),world(r),color,...uv));
+    crawlerMesh(a.id,a.gait,(p,q,r,col,u0,v0,u1,v1,u2,v2,k,n0,n1,n2)=>{
+     if(cursor+36>data.length){const next=new Float32Array(data.length*2);next.set(data);data=next}
+     vertex(p,n0,col,u0,v0,k);vertex(q,n1,col,u1,v1,k);vertex(r,n2,col,u2,v2,k);
+    });
    }
    count=cursor/12;gl.bufferData(gl.ARRAY_BUFFER,data.subarray(0,cursor),gl.DYNAMIC_DRAW);
   }

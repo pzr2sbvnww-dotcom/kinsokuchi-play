@@ -1,8 +1,8 @@
-import {createDoors,nearDoor,stepDoors} from './fusuma.js?v=20261225-v10';
+import {createDoors,nearDoor,stepDoors} from './fusuma.js?v=20261225-v11';
 import {createHidingView} from './hiding-view.js';
-import {spawnTrio,advanceTrio,createTrioDraw} from './tatami-hunt.js?v=20261225-v10';
-import {STAIRS_1,STAIRS_2,ARCHIVE_ITEMS,INSPECT_POINTS,UPSTAIRS_CLOSET,CLOSETS,EXIT} from './interior-layout.js?v=20261225-v10';
-import {clearContact,moveInterior} from './interior-collision.js?v=20261225-v10';
+import {spawnTrio,advanceTrio,createTrioDraw} from './tatami-hunt.js?v=20261225-v11';
+import {STAIRS_1,STAIRS_2,ARCHIVE_ITEMS,INSPECT_POINTS,UPSTAIRS_CLOSET,CLOSETS,EXIT} from './interior-layout.js?v=20261225-v11';
+import {clearContact,moveInterior} from './interior-collision.js?v=20261225-v11';
 import {EXIT_SECONDS,exitLook} from './interior-timing.js';
 import {DIARIES,WALLET} from './archive-data.js';
 import {createDiaryReader} from './diary-reader.js';
@@ -111,7 +111,11 @@ export function init(ctx){
   const c=CLOSETS.find(c=>c.floor===floor&&Math.abs(P.pz-c.z)<c.width/2+.06&&
     Math.abs(P.px-c.standX)<.83&&clearContact(P.px,P.pz,c.standX,P.pz,floor,0,doors[floor]));
   if(!c)return false;
-  if(c===UPSTAIRS_CLOSET&&hasMap&&!pack)setAction('押入れを調べる',()=>chase(2));
+  if(c===UPSTAIRS_CLOSET){
+   if(hasMap&&!pack)setAction('押入れを調べる',()=>chase(2));
+   else if(!pack)setAction('押入れを調べる',()=>inspect('（戸が動かない。内側から押さえられているようだ。）'));
+   else clearAction();
+  }
   else setAction('押入れに隠れる',hide);
   return true;
  }
@@ -176,7 +180,7 @@ export function init(ctx){
  }
  function testStart(id){
   enter();
-  if(id==='stairs'){stairs(true);return}
+  if(id==='stairs'){stairs(true);P.yaw=Math.PI;P.pitch=-.62;return}
   if(id==='archive'||id==='archivewall'){floor=2;place(19.2,1.26,Math.PI,-.52);return}
   if(id==='guest')place(2.25,7.13,Math.PI,-.34);
   if(id==='living')place(-3.15,2.29,-2.25,-.27);

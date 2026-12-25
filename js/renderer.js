@@ -1,3 +1,4 @@
+import {tatamiMaterialGLSL} from "./rendering/tatami-material.js?v=20261225-v11";
 import {agedSurfacesGLSL} from "./rendering/aged-surfaces.js?v=20261225-v9";
 import {tuningGLSL,TUNING_UNIFORMS,bindTuning} from "./rendering/stage-tuning.js?v=20261225-v9";
 import {woodPoleGLSL} from "./rendering/wood-pole.js?v=20261224-v8";
@@ -17,6 +18,7 @@ ${shadowGLSL}
 ${tuningGLSL}
 ${materialGLSL}
 ${agedSurfacesGLSL}
+${tatamiMaterialGLSL}
 ${woodPoleGLSL}
 ${wetRoadGLSL}
 ${shedGLSL}
@@ -190,16 +192,7 @@ if(K>44.5&&K<45.5){
   lit=mix(vec3(.009,.006,.009),vec3(.14,.077,.067),smoke*strand);
  }
  if(ground&&!(ksFarm>.5&&(K<.5||abs(K-6.)<.45))){float glint=pow(max(0.,dot(normal,-normalize(d))),7.);lit+=vec3(.055,.060,.065)*l*glint*ksReflection;}
- if(abs(K-51.)<.45){
-  float beam51=torch*smoothstep(.68,.964,ksFacing(dot(normalize(d),forward)))/(1.+dist*dist*.115);
-  float face51=abs(dot(normal,normalize(d)));
-  float fibres=noise(T*vec2(216.,138.));
-  float rot=noise(T*16.)*.53+noise(T*49.)*.32+fibres*.15;
-  float scab=smoothstep(.54,.72,rot);
-  color=mix(color,color*vec3(.57,.13,.09),scab)*(.62+.55*fibres);
-  color*=.8+.2*smoothstep(.01,.025,T.y);
-  lit=color*(.21+beam51*(.68+1.62*face51))+vec3(.055,.048,.045)*beam51*pow(face51,10.);
- }
+ if(K>50.5&&K<55.5)lit=ksCrawler(color,normal,normalize(d),dist,torch,T,K);
  float farDist=max(0.,dist-(K>=29.5?13.:24.));float groundMist=exp(-max(0.,wp.y)*.065);float haze=noise(wp.xz*.028)*.35+.83;float fog=1.-exp(-farDist*(.008+.008*groundMist)*haze);vec3 sceneFog=mix(vec3(.047,.066,.086),vec3(.077,.025,.031),skyAnger);vec3 result=mix(lit,sceneFog,min(fog,.96));if(K>8.5&&K<12.5){result=mix(sceneFog*.94,result,houseReveal);}
  if(ksFarm>.5){
   vec3 night=ksRoadHorizon(skyAnger);
