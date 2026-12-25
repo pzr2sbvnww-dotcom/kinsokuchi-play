@@ -27,13 +27,13 @@ jobs:
           node --input-type=commonjs <<'JS'
           const {chromium}=require('playwright'), assert=require('node:assert/strict');
           (async()=>{
-            let marker='';for(let i=0;i<36;i++){try{marker=(await (await fetch(process.env.GAME_URL+'version.txt?verify=3bdd1142d1b2-'+i)).text()).trim();if(marker==='3bdd1142d1b2c44cd7b16bec36fe100ccb4d79b9')break}catch{}await new Promise(r=>setTimeout(r,10000))}assert.equal(marker,'3bdd1142d1b2c44cd7b16bec36fe100ccb4d79b9');
+            let marker='';for(let i=0;i<36;i++){try{marker=(await (await fetch(process.env.GAME_URL+'version.txt?verify=9cc5ad23cfd7-'+i)).text()).trim();if(marker==='9cc5ad23cfd74aad2a447334ddd75f564a3d4739')break}catch{}await new Promise(r=>setTimeout(r,10000))}assert.equal(marker,'9cc5ad23cfd74aad2a447334ddd75f564a3d4739');
             const browser=await chromium.launch({headless:true,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
             try{
               const errors=[],test=process.env.TEST_CASE;
               const context=await browser.newContext({viewport:{width:320,height:568},hasTouch:true});
               context.setDefaultTimeout(90000);context.setDefaultNavigationTimeout(90000);
-              let page;async function fresh(){if(page)await page.close();page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400&&!r.url().endsWith('favicon.ico'))errors.push(r.status()+' '+r.url())});await page.goto(process.env.GAME_URL+(test==='startup'?'?verify=v10-plan-3bdd1142d1b2':'?dev=1&verify=v10-plan-3bdd1142d1b2'),{waitUntil:'domcontentloaded'});await page.locator('#start').waitFor()}
+              let page;async function fresh(){if(page)await page.close();page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400&&!r.url().endsWith('favicon.ico'))errors.push(r.status()+' '+r.url())});await page.goto(process.env.GAME_URL+(test==='startup'?'?verify=v11-stairs-9cc5ad23cfd7':'?dev=1&verify=v11-stairs-9cc5ad23cfd7'),{waitUntil:'domcontentloaded'});await page.locator('#start').waitFor()}
               await context.addInitScript(()=>{
                 let q=[],t=0,i=0,render=true;
                 const p=WebGLRenderingContext.prototype,locations=new WeakMap(),oldLocation=p.getUniformLocation,oldUniform=p.uniform1f;
@@ -172,7 +172,7 @@ jobs:
                 console.log('PASS reload persistence');
               }
               if(test==='interior'){
-                await checkpoint('stairs');assert.equal(await text('#houseAction'),'1階へ下りる');await move('a',24);await click('#houseAction');await frames(3);
+                await checkpoint('stairs');assert.equal(await text('#houseAction'),'1階へ下りる');await move('w',24);await click('#houseAction');await frames(3);
                 assert.equal(await text('#houseAction'),'2階へ上る');await page.screenshot({path:'stairs.jpg',type:'jpeg',quality:85,timeout:15000}).catch(e=>console.log('Optional scene capture unavailable: '+e.message));await click('#houseAction');await frames(3);assert.equal(await text('#houseAction'),'1階へ下りる');
                 await checkpoint('archivewall');await page.keyboard.down('Shift');await move('w',20);await page.keyboard.up('Shift');await frames(2);await click('#houseAction');assert.ok(await visible('#archiveChoiceMenu'));await $('#archiveChoiceMenu button').first().click();assert.ok(await visible('#diaryReader'));for(let i=0;i<20&&await visible('#diaryReader');i++)await click('#diaryNext');assert.equal(await text('#dialogText'),'寂しい…。');await click('#dialogNext');assert.equal(await text('#dialogText'),'あの男も同じことを言っていた…もしかして。');await click('#dialogNext');assert.ok(await visible('#archiveChoiceMenu'));console.log('PASS stairs, diary selection and both ambiguous reflections');
                 await fresh();await frames(2);
@@ -188,11 +188,11 @@ jobs:
                 await checkpoint('crawlers');
                 assert.match(await text('#houseHint'),/階段/);
                 await page.keyboard.down('Shift');
-                try{await move('s',17);await move('d',20);await move('s',28);await move('a',26)}finally{await page.keyboard.up('Shift')}
+                try{await move('s',17);await move('d',19);await move('s',16)}finally{await page.keyboard.up('Shift')}
                 await frames(2);assert.equal(await text('#houseAction'),'1階へ下りる');
                 await click('#houseAction');await frames(2);assert.match(await text('#houseHint'),/玄関/);
                 await page.keyboard.down('Shift');
-                try{await move('w',52);await move('a',43);await move('s',58)}finally{await page.keyboard.up('Shift')}
+                try{await move('w',27);await move('a',45);await move('s',58)}finally{await page.keyboard.up('Shift')}
                 await frames(2);assert.equal(await text('#houseAction'),'玄関を開ける（長押し）');
                 await hold('#houseAction',108);await frames(32);assert.match(await text('#hud'),/農道/);
                 console.log('PASS continuous escape through both floors and entrance');
