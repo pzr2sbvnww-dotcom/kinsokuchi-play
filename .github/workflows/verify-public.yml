@@ -27,13 +27,13 @@ jobs:
           node --input-type=commonjs <<'JS'
           const {chromium}=require('playwright'), assert=require('node:assert/strict');
           (async()=>{
-            let marker='';for(let i=0;i<36;i++){try{marker=(await (await fetch(process.env.GAME_URL+'version.txt?verify=b839cfbfb34b-'+i)).text()).trim();if(marker==='b839cfbfb34b2b644823ad3a05430665349fb69b')break}catch{}await new Promise(r=>setTimeout(r,10000))}assert.equal(marker,'b839cfbfb34b2b644823ad3a05430665349fb69b');
+            let marker='';for(let i=0;i<36;i++){try{marker=(await (await fetch(process.env.GAME_URL+'version.txt?verify=3bdd1142d1b2-'+i)).text()).trim();if(marker==='3bdd1142d1b2c44cd7b16bec36fe100ccb4d79b9')break}catch{}await new Promise(r=>setTimeout(r,10000))}assert.equal(marker,'3bdd1142d1b2c44cd7b16bec36fe100ccb4d79b9');
             const browser=await chromium.launch({headless:true,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
             try{
               const errors=[],test=process.env.TEST_CASE;
               const context=await browser.newContext({viewport:{width:320,height:568},hasTouch:true});
               context.setDefaultTimeout(90000);context.setDefaultNavigationTimeout(90000);
-              let page;async function fresh(){if(page)await page.close();page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400&&!r.url().endsWith('favicon.ico'))errors.push(r.status()+' '+r.url())});await page.goto(process.env.GAME_URL+(test==='startup'?'?verify=v9-house-b839cfbfb34b':'?dev=1&verify=v9-house-b839cfbfb34b'),{waitUntil:'domcontentloaded'});await page.locator('#start').waitFor()}
+              let page;async function fresh(){if(page)await page.close();page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400&&!r.url().endsWith('favicon.ico'))errors.push(r.status()+' '+r.url())});await page.goto(process.env.GAME_URL+(test==='startup'?'?verify=v10-plan-3bdd1142d1b2':'?dev=1&verify=v10-plan-3bdd1142d1b2'),{waitUntil:'domcontentloaded'});await page.locator('#start').waitFor()}
               await context.addInitScript(()=>{
                 let q=[],t=0,i=0,render=true;
                 const p=WebGLRenderingContext.prototype,locations=new WeakMap(),oldLocation=p.getUniformLocation,oldUniform=p.uniform1f;
@@ -69,8 +69,8 @@ jobs:
                 await frames(245);assert.equal(await text('#dialogText'),'');console.log('PASS return intro auto advances without taps');
                 assert.ok((await page.evaluate(()=>window.__reds)).includes(1),'red moon on return road');
                 await page.keyboard.down('Shift');try{await move('w',399);assert.doesNotMatch(await text('#dialogText'),/うわっ！？/);await move('w',1)}finally{await page.keyboard.up('Shift')}
-                assert.equal(await text('#dialogText'),'うわっ！？');console.log('PASS 20-second running distance');await frames(80);assert.match(await text('#hud'),/農道/);
-                await frames(2);assert.match(await text('#hud'),/古民家前/);await frames(68);assert.equal(await text('#dialogText'),'うわっ！？');await click('#sub');assert.ok((await page.evaluate(()=>window.__reds)).includes(1),'moon remains red after warp');
+                assert.equal(await visible('#endingFX'),false);assert.match(await text('#hud'),/古民家前/);
+                assert.ok((await page.evaluate(()=>window.__reds)).includes(1)); console.log('PASS walk straight back to the house with no static');
                 for(const line of ['……え？','……嘘だろ。','なんで……またここに……。','ずっと真っ直ぐ走ってきたのに……。','……本当に、帰れないのか……？']){
                   if(line==='……本当に、帰れないのか……？')await frames(50);
                   assert.equal(await text('#dialogText'),line);await frames(30);assert.equal(await text('#dialogText'),line);await click('#sub');
@@ -95,7 +95,7 @@ jobs:
                 assert.ok(await readYaw()<yaw-.5,'touch can pan to the left');
                 await page.screenshot({path:'yard-left.jpg',type:'jpeg',quality:85,timeout:15000}).catch(e=>console.log(e.message));
                 console.log('PASS mobile touch view rotation at junction');
-                console.log('PASS live 20-second run, 7.45-second warp, farmhouse wall, right side and physical rear junction');
+                console.log('PASS live 20-second run, seamless approach, farmhouse wall, right side and physical rear junction');
               }
               if(test==='endings'){
                 let sprintVerified=false;const visualChecks=new Set(),photos=new Set();let prayerChecked=false;let chaseStarted=null,chaseFrames=0,walkAtlas=false,priestAtlas=false,handSeen=false,sinkSeen=false,handGone=false,sideSeen=false,walkAfterSide=false,warningSeen=false,shedSeen=false,riftSeen=false;
@@ -188,13 +188,13 @@ jobs:
                 await checkpoint('crawlers');
                 assert.match(await text('#houseHint'),/階段/);
                 await page.keyboard.down('Shift');
-                try{await move('d',13);await move('s',15)}finally{await page.keyboard.up('Shift')}
+                try{await move('s',17);await move('d',20);await move('s',28);await move('a',26)}finally{await page.keyboard.up('Shift')}
                 await frames(2);assert.equal(await text('#houseAction'),'1階へ下りる');
                 await click('#houseAction');await frames(2);assert.match(await text('#houseHint'),/玄関/);
                 await page.keyboard.down('Shift');
-                try{await move('w',14);await move('a',14);await move('s',6)}finally{await page.keyboard.up('Shift')}
+                try{await move('w',52);await move('a',43);await move('s',58)}finally{await page.keyboard.up('Shift')}
                 await frames(2);assert.equal(await text('#houseAction'),'玄関を開ける（長押し）');
-                await hold('#houseAction',100);await frames(8);assert.match(await text('#hud'),/農道/);
+                await hold('#houseAction',108);await frames(32);assert.match(await text('#hud'),/農道/);
                 console.log('PASS continuous escape through both floors and entrance');
               }
               if(test==='timed'){
